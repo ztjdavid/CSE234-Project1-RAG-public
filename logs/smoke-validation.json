@@ -1,0 +1,30 @@
+[
+  {
+    "question_id": 1,
+    "question": "What are the two knob set generators currently supported by RapidFire AI for creating multi-config specifications?",
+    "reference_answer": "RapidFire AI currently supports two knob set generators: List() for a discrete set of values and Range() for sampling from a continuous value interval. List() takes a list of discrete values where all values must be the same Python data type. Range() takes a start, end, and dtype parameter (either 'int' or 'float') and performs uniform sampling within the given interval.",
+    "source_evidence": [
+      {
+        "file": "configs.rst",
+        "lines": [
+          23,
+          48
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 2,
+    "question": "How does RapidFire AI's adaptive execution engine differ from traditional sequential execution for multi-config experiments?",
+    "reference_answer": "Traditional tools force you to run one config after another sequentially. In contrast, RapidFire AI's adaptive execution engine shards the dataset randomly into chunks and schedules all runs on one shard at a time, then cycles through all shards. This enables interruptible execution across GPUs/CPUs, providing a far more concurrent learning experience by automatically swapping adapters and base models across GPUs and DRAM via efficient shared memory-based caching mechanisms. The swapping overhead is minimal, less than 5% of runtime. This means before the third model config even starts in the sequential approach, RapidFire AI already shows learning behaviors of all configs on the first 2-3 chunks.",
+    "source_evidence": [
+      {
+        "file": "difference.rst",
+        "lines": [
+          4,
+          29
+        ]
+      }
+    ]
+  }
+]

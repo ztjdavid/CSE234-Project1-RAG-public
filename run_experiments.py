@@ -258,7 +258,20 @@ def load_eval_dataset(validation_path: Path) -> list[dict[str, Any]]:
     return dataset
 
 
+def normalize_batch(batch: Any) -> dict[str, list]:
+    """RapidFire may provide either a dict-of-lists or a list of row dicts."""
+    if isinstance(batch, dict):
+        return batch
+    if isinstance(batch, list):
+        keys = sorted({key for row in batch for key in row})
+        return {key: [row.get(key) for row in batch] for key in keys}
+    if hasattr(batch, "to_dict"):
+        return batch.to_dict()
+    raise TypeError(f"Unsupported batch type: {type(batch)!r}")
+
+
 def preprocess_batch(batch: dict[str, list], rag: Any, prompt_manager: Any) -> dict[str, list]:
+    batch = normalize_batch(batch)
     all_docs = rag.get_context(batch_queries=batch["query"], serialize=False)
     serialized_context = rag.serialize_documents(all_docs)
     retrieved_spans = [
@@ -345,8 +358,12 @@ def build_eval_configs(
     RFLangChainRagSpec: Any,
     RFOpenAIAPIModelConfig: Any,
 ) -> list[dict[str, Any]]:
-    api_key, _ = resolve_triton_api_key(args)
-    configure_triton_judge_env(api_key=api_key, judge_model=args.judge_model)
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:  # pragma: no cover
+        raise SystemExit(
+            "OPENAI_API_KEY is required for RapidFire generation and judge evaluation.\n"
+            "For TritonAI, export OPENAI_API_KEY from ~/api-key.txt and pass --base-url."
+        )
 
     chunk_settings = [
         ChunkConfig(chunk_lines=18, chunk_overlap=4),
@@ -385,7 +402,7 @@ def build_eval_configs(
 
                 configs.append(
                     {
-                        "openai_config": openai_cfg,
+                        "pipeline": openai_cfg,
                         "batch_size": args.batch_size,
                         "preprocess_fn": preprocess_batch,
                         "postprocess_fn": postprocess_batch,
@@ -402,20 +419,20 @@ def build_eval_configs(
 
 
 def create_experiment(name: str, experiments_path: str, Experiment: Any) -> Any:
-    # Docs mention "eval"; the discussion notebook uses "evals". Try the more
-    # documented value first, then fall back for compatibility.
-    try:
-        return Experiment(
-            experiment_name=name,
-            mode="eval",
-            experiments_path=experiments_path,
-        )
-    except Exception:
-        return Experiment(
-            experiment_name=name,
-            mode="evals",
-            experiments_path=experiments_path,
-        )
+    # RapidFire versions have used both experiment_path and experiments_path in
+    # examples. Prefer the installed public signature, then fall back for older
+    # builds.
+    for path_kw in ("experiment_path", "experiments_path"):
+        try:
+            return Experiment(
+                experiment_name=name,
+                mode="evals",
+                **{path_kw: experiments_path},
+            )
+        except TypeError as exc:
+            if path_kw not in str(exc):
+                raise
+    return Experiment(experiment_name=name, mode="evals")
 
 
 def summarize_results(results: dict[int, Any]) -> dict[str, Any]:
@@ -424,20 +441,23 @@ def summarize_results(results: dict[int, Any]) -> dict[str, Any]:
     best_score = float("-inf")
 
     for run_id, payload in results.items():
-        aggregated, cumulative = payload
+        batch_outputs, cumulative = payload
+        metrics = cumulative if isinstance(cumulative, dict) else {}
         serializable_runs[str(run_id)] = {
-            "aggregated_metrics": aggregated,
-            "cumulative_metrics": cumulative,
+            "metrics": metrics,
+            "batch_output_keys": sorted(batch_outputs.keys())
+            if isinstance(batch_outputs, dict)
+            else [],
         }
-        score = aggregated.get("Generation Score (3 released)", {}).get("value")
+        score = metrics.get("Generation Score (3 released)", {}).get("value")
         if score is None:
-            score = aggregated.get("Retrieval Score", {}).get("value", float("-inf"))
+            score = metrics.get("Retrieval Score", {}).get("value", float("-inf"))
         if score > best_score:
             best_score = score
             best_run = {
                 "run_id": run_id,
                 "score": score,
-                "aggregated_metrics": aggregated,
+                "metrics": metrics,
             }
 
     return {
@@ -453,6 +473,10 @@ def ensure_parent(path: Path) -> None:
 def main() -> int:
     args = parse_args()
     maybe_patch_datahub()
+    if args.base_url and not os.getenv("JUDGE_BASE_URL"):
+        os.environ["JUDGE_BASE_URL"] = args.base_url
+    if args.model and not os.getenv("JUDGE_MODEL"):
+        os.environ["JUDGE_MODEL"] = args.model
     Experiment, RFLangChainRagSpec, RFOpenAIAPIModelConfig = require_rapidfire()
     _, key_source = resolve_triton_api_key(args)
 
@@ -467,13 +491,14 @@ def main() -> int:
     print(f"Judge model: {args.judge_model}")
     print(f"Prepared {len(configs)} RapidFire configs.")
     for idx, config in enumerate(configs, start=1):
-        rag = config["openai_config"].rag
-        search_cfg = getattr(rag, "search_cfg", {})
+        rag = config["pipeline"].rag
+        search_type = getattr(rag, "search_type", None)
+        search_kwargs = getattr(rag, "search_kwargs", {})
         loader = getattr(rag, "document_loader", None)
         print(
             f"  Config {idx}: chunk_lines={getattr(loader, 'chunk_lines', '?')}, "
             f"overlap={getattr(loader, 'chunk_overlap', '?')}, "
-            f"search={search_cfg.get('type')}, k={search_cfg.get('k')}"
+            f"search={search_type}, k={search_kwargs.get('k')}"
         )
 
     experiment = create_experiment(

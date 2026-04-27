@@ -18,7 +18,10 @@ import os
 from typing import Any, Dict
 from typing import List as listtype
 
-from project1_eval import call_judge, f1_at_k, precision_at_k, recall_at_k
+try:
+    from Metrics.project1_eval import call_judge, f1_at_k, precision_at_k, recall_at_k
+except ImportError:  # pragma: no cover - allows direct execution from Metrics/
+    from project1_eval import call_judge, f1_at_k, precision_at_k, recall_at_k
 
 
 def sample_compute_metrics_fn(batch: Dict[str, listtype]) -> Dict[str, Dict[str, Any]]:
