@@ -1,0 +1,1624 @@
+{
+  "best_run": {
+    "run_id": 2,
+    "score": 0.8607407407407408,
+    "metrics": {
+      "run_id": {
+        "value": 2
+      },
+      "model_name": {
+        "value": "moonshotai.kimi-k2.5"
+      },
+      "embedding_cfg": {
+        "value": {
+          "class": "HuggingFaceEmbeddings",
+          "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+          "model_kwargs": {
+            "device": "cpu"
+          },
+          "encode_kwargs": {
+            "normalize_embeddings": true,
+            "batch_size": 32
+          }
+        }
+      },
+      "vector_store_cfg": {
+        "value": {
+          "type": "faiss"
+        }
+      },
+      "search_cfg": {
+        "value": {
+          "type": "similarity",
+          "k": 8
+        }
+      },
+      "model_config": {
+        "value": {
+          "temperature": 0.0,
+          "max_completion_tokens": 256
+        }
+      },
+      "Samples Processed": {
+        "value": 45,
+        "is_algebraic": false
+      },
+      "Processing Time": {
+        "value": "1366.17 seconds",
+        "is_algebraic": false
+      },
+      "Samples Per Second": {
+        "value": "0.03",
+        "is_algebraic": false
+      },
+      "Total": {
+        "value": 45
+      },
+      "F1@5": {
+        "value": 0.37266313932980605,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.37266313932980605,
+        "upper_bound": 0.37266313932980605,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Precision@5": {
+        "value": 0.26222222222222225,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.26222222222222225,
+        "upper_bound": 0.26222222222222225,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Recall@5": {
+        "value": 0.7833333333333333,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.7833333333333333,
+        "upper_bound": 0.7833333333333333,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Retrieval Score": {
+        "value": 0.47273956496178726,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.47273956496178726,
+        "upper_bound": 0.47273956496178726,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Correctness (pass rate)": {
+        "value": 0.8222222222222222,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.8222222222222222,
+        "upper_bound": 0.8222222222222222,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Faithfulness (pass rate)": {
+        "value": 1.0,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 1.0,
+        "upper_bound": 1.0,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Completeness (normalized)": {
+        "value": 0.76,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.76,
+        "upper_bound": 0.76,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Generation Score (3 released)": {
+        "value": 0.8607407407407408,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.8607407407407408,
+        "upper_bound": 0.8607407407407408,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Judge Failures": {
+        "value": 0
+      }
+    }
+  },
+  "runs": {
+    "1": {
+      "metrics": {
+        "run_id": {
+          "value": 1
+        },
+        "model_name": {
+          "value": "moonshotai.kimi-k2.5"
+        },
+        "embedding_cfg": {
+          "value": {
+            "class": "HuggingFaceEmbeddings",
+            "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "encode_kwargs": {
+              "normalize_embeddings": true,
+              "batch_size": 32
+            }
+          }
+        },
+        "vector_store_cfg": {
+          "value": {
+            "type": "faiss"
+          }
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 256
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1427.90 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.03",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1@5": {
+          "value": 0.37266313932980605,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.37266313932980605,
+          "upper_bound": 0.37266313932980605,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision@5": {
+          "value": 0.26222222222222225,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.26222222222222225,
+          "upper_bound": 0.26222222222222225,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall@5": {
+          "value": 0.7833333333333333,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7833333333333333,
+          "upper_bound": 0.7833333333333333,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.47273956496178726,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.47273956496178726,
+          "upper_bound": 0.47273956496178726,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness (pass rate)": {
+          "value": 0.8222222222222222,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8222222222222222,
+          "upper_bound": 0.8222222222222222,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness (pass rate)": {
+          "value": 1.0,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 1.0,
+          "upper_bound": 1.0,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness (normalized)": {
+          "value": 0.7244444444444444,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7244444444444444,
+          "upper_bound": 0.7244444444444444,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation Score (3 released)": {
+          "value": 0.8488888888888889,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8488888888888889,
+          "upper_bound": 0.8488888888888889,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "2": {
+      "metrics": {
+        "run_id": {
+          "value": 2
+        },
+        "model_name": {
+          "value": "moonshotai.kimi-k2.5"
+        },
+        "embedding_cfg": {
+          "value": {
+            "class": "HuggingFaceEmbeddings",
+            "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "encode_kwargs": {
+              "normalize_embeddings": true,
+              "batch_size": 32
+            }
+          }
+        },
+        "vector_store_cfg": {
+          "value": {
+            "type": "faiss"
+          }
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 8
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 256
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1366.17 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.03",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1@5": {
+          "value": 0.37266313932980605,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.37266313932980605,
+          "upper_bound": 0.37266313932980605,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision@5": {
+          "value": 0.26222222222222225,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.26222222222222225,
+          "upper_bound": 0.26222222222222225,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall@5": {
+          "value": 0.7833333333333333,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7833333333333333,
+          "upper_bound": 0.7833333333333333,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.47273956496178726,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.47273956496178726,
+          "upper_bound": 0.47273956496178726,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness (pass rate)": {
+          "value": 0.8222222222222222,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8222222222222222,
+          "upper_bound": 0.8222222222222222,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness (pass rate)": {
+          "value": 1.0,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 1.0,
+          "upper_bound": 1.0,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness (normalized)": {
+          "value": 0.76,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.76,
+          "upper_bound": 0.76,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation Score (3 released)": {
+          "value": 0.8607407407407408,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8607407407407408,
+          "upper_bound": 0.8607407407407408,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "3": {
+      "metrics": {
+        "run_id": {
+          "value": 3
+        },
+        "model_name": {
+          "value": "moonshotai.kimi-k2.5"
+        },
+        "embedding_cfg": {
+          "value": {
+            "class": "HuggingFaceEmbeddings",
+            "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "encode_kwargs": {
+              "normalize_embeddings": true,
+              "batch_size": 32
+            }
+          }
+        },
+        "vector_store_cfg": {
+          "value": {
+            "type": "faiss"
+          }
+        },
+        "search_cfg": {
+          "value": {
+            "type": "mmr",
+            "k": 5,
+            "fetch_k": 12,
+            "lambda_mult": 0.5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 256
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1326.64 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.03",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1@5": {
+          "value": 0.3030864197530864,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.3030864197530864,
+          "upper_bound": 0.3030864197530864,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision@5": {
+          "value": 0.19555555555555557,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.19555555555555557,
+          "upper_bound": 0.19555555555555557,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall@5": {
+          "value": 0.7611111111111111,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7611111111111111,
+          "upper_bound": 0.7611111111111111,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.41991769547325103,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.41991769547325103,
+          "upper_bound": 0.41991769547325103,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness (pass rate)": {
+          "value": 0.7111111111111111,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7111111111111111,
+          "upper_bound": 0.7111111111111111,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness (pass rate)": {
+          "value": 0.9777777777777777,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9777777777777777,
+          "upper_bound": 0.9777777777777777,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness (normalized)": {
+          "value": 0.6177777777777778,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.6177777777777778,
+          "upper_bound": 0.6177777777777778,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation Score (3 released)": {
+          "value": 0.768888888888889,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.768888888888889,
+          "upper_bound": 0.768888888888889,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "4": {
+      "metrics": {
+        "run_id": {
+          "value": 4
+        },
+        "model_name": {
+          "value": "moonshotai.kimi-k2.5"
+        },
+        "embedding_cfg": {
+          "value": {
+            "class": "HuggingFaceEmbeddings",
+            "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "encode_kwargs": {
+              "normalize_embeddings": true,
+              "batch_size": 32
+            }
+          }
+        },
+        "vector_store_cfg": {
+          "value": {
+            "type": "faiss"
+          }
+        },
+        "search_cfg": {
+          "value": {
+            "type": "mmr",
+            "k": 8,
+            "fetch_k": 16,
+            "lambda_mult": 0.5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 256
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1279.93 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1@5": {
+          "value": 0.27028218694885364,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.27028218694885364,
+          "upper_bound": 0.27028218694885364,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision@5": {
+          "value": 0.17333333333333334,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.17333333333333334,
+          "upper_bound": 0.17333333333333334,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall@5": {
+          "value": 0.6944444444444444,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.6944444444444444,
+          "upper_bound": 0.6944444444444444,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.37935332157554374,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.37935332157554374,
+          "upper_bound": 0.37935332157554374,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness (pass rate)": {
+          "value": 0.7555555555555555,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7555555555555555,
+          "upper_bound": 0.7555555555555555,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness (pass rate)": {
+          "value": 1.0,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 1.0,
+          "upper_bound": 1.0,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness (normalized)": {
+          "value": 0.6888888888888889,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.6888888888888889,
+          "upper_bound": 0.6888888888888889,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation Score (3 released)": {
+          "value": 0.8148148148148148,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8148148148148148,
+          "upper_bound": 0.8148148148148148,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "5": {
+      "metrics": {
+        "run_id": {
+          "value": 5
+        },
+        "model_name": {
+          "value": "moonshotai.kimi-k2.5"
+        },
+        "embedding_cfg": {
+          "value": {
+            "class": "HuggingFaceEmbeddings",
+            "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "encode_kwargs": {
+              "normalize_embeddings": true,
+              "batch_size": 32
+            }
+          }
+        },
+        "vector_store_cfg": {
+          "value": {
+            "type": "faiss"
+          }
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 256
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1235.82 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1@5": {
+          "value": 0.37266313932980605,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.37266313932980605,
+          "upper_bound": 0.37266313932980605,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision@5": {
+          "value": 0.26222222222222225,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.26222222222222225,
+          "upper_bound": 0.26222222222222225,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall@5": {
+          "value": 0.7833333333333333,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7833333333333333,
+          "upper_bound": 0.7833333333333333,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.47273956496178726,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.47273956496178726,
+          "upper_bound": 0.47273956496178726,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness (pass rate)": {
+          "value": 0.8222222222222222,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8222222222222222,
+          "upper_bound": 0.8222222222222222,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness (pass rate)": {
+          "value": 1.0,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 1.0,
+          "upper_bound": 1.0,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness (normalized)": {
+          "value": 0.7111111111111111,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7111111111111111,
+          "upper_bound": 0.7111111111111111,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation Score (3 released)": {
+          "value": 0.8444444444444444,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8444444444444444,
+          "upper_bound": 0.8444444444444444,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "6": {
+      "metrics": {
+        "run_id": {
+          "value": 6
+        },
+        "model_name": {
+          "value": "moonshotai.kimi-k2.5"
+        },
+        "embedding_cfg": {
+          "value": {
+            "class": "HuggingFaceEmbeddings",
+            "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "encode_kwargs": {
+              "normalize_embeddings": true,
+              "batch_size": 32
+            }
+          }
+        },
+        "vector_store_cfg": {
+          "value": {
+            "type": "faiss"
+          }
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 8
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 256
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1195.84 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1@5": {
+          "value": 0.37266313932980605,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.37266313932980605,
+          "upper_bound": 0.37266313932980605,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision@5": {
+          "value": 0.26222222222222225,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.26222222222222225,
+          "upper_bound": 0.26222222222222225,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall@5": {
+          "value": 0.7833333333333333,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7833333333333333,
+          "upper_bound": 0.7833333333333333,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.47273956496178726,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.47273956496178726,
+          "upper_bound": 0.47273956496178726,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness (pass rate)": {
+          "value": 0.8222222222222222,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8222222222222222,
+          "upper_bound": 0.8222222222222222,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness (pass rate)": {
+          "value": 1.0,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 1.0,
+          "upper_bound": 1.0,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness (normalized)": {
+          "value": 0.7288888888888888,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7288888888888888,
+          "upper_bound": 0.7288888888888888,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation Score (3 released)": {
+          "value": 0.8503703703703703,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8503703703703703,
+          "upper_bound": 0.8503703703703703,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "7": {
+      "metrics": {
+        "run_id": {
+          "value": 7
+        },
+        "model_name": {
+          "value": "moonshotai.kimi-k2.5"
+        },
+        "embedding_cfg": {
+          "value": {
+            "class": "HuggingFaceEmbeddings",
+            "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "encode_kwargs": {
+              "normalize_embeddings": true,
+              "batch_size": 32
+            }
+          }
+        },
+        "vector_store_cfg": {
+          "value": {
+            "type": "faiss"
+          }
+        },
+        "search_cfg": {
+          "value": {
+            "type": "mmr",
+            "k": 5,
+            "fetch_k": 12,
+            "lambda_mult": 0.5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 256
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1156.28 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1@5": {
+          "value": 0.3030864197530864,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.3030864197530864,
+          "upper_bound": 0.3030864197530864,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision@5": {
+          "value": 0.19555555555555557,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.19555555555555557,
+          "upper_bound": 0.19555555555555557,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall@5": {
+          "value": 0.7611111111111111,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7611111111111111,
+          "upper_bound": 0.7611111111111111,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.41991769547325103,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.41991769547325103,
+          "upper_bound": 0.41991769547325103,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness (pass rate)": {
+          "value": 0.7333333333333333,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7333333333333333,
+          "upper_bound": 0.7333333333333333,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness (pass rate)": {
+          "value": 0.9777777777777777,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9777777777777777,
+          "upper_bound": 0.9777777777777777,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness (normalized)": {
+          "value": 0.6088888888888888,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.6088888888888888,
+          "upper_bound": 0.6088888888888888,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation Score (3 released)": {
+          "value": 0.7733333333333333,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7733333333333333,
+          "upper_bound": 0.7733333333333333,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "8": {
+      "metrics": {
+        "run_id": {
+          "value": 8
+        },
+        "model_name": {
+          "value": "moonshotai.kimi-k2.5"
+        },
+        "embedding_cfg": {
+          "value": {
+            "class": "HuggingFaceEmbeddings",
+            "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "encode_kwargs": {
+              "normalize_embeddings": true,
+              "batch_size": 32
+            }
+          }
+        },
+        "vector_store_cfg": {
+          "value": {
+            "type": "faiss"
+          }
+        },
+        "search_cfg": {
+          "value": {
+            "type": "mmr",
+            "k": 8,
+            "fetch_k": 16,
+            "lambda_mult": 0.5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 256
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1116.79 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1@5": {
+          "value": 0.27028218694885364,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.27028218694885364,
+          "upper_bound": 0.27028218694885364,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision@5": {
+          "value": 0.17333333333333334,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.17333333333333334,
+          "upper_bound": 0.17333333333333334,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall@5": {
+          "value": 0.6944444444444444,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.6944444444444444,
+          "upper_bound": 0.6944444444444444,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.37935332157554374,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.37935332157554374,
+          "upper_bound": 0.37935332157554374,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness (pass rate)": {
+          "value": 0.8,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8,
+          "upper_bound": 0.8,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness (pass rate)": {
+          "value": 0.9777777777777777,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9777777777777777,
+          "upper_bound": 0.9777777777777777,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness (normalized)": {
+          "value": 0.6888888888888889,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.6888888888888889,
+          "upper_bound": 0.6888888888888889,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation Score (3 released)": {
+          "value": 0.8222222222222222,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8222222222222222,
+          "upper_bound": 0.8222222222222222,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    }
+  }
+}
