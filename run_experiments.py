@@ -7,22 +7,24 @@ point for Section 5.3 experimentation, while [main.py] remains the deterministic
 final pipeline for Section 5.2.
 
 Example:
-    export OPENAI_API_KEY=...
+    export TRITONAI_API_KEY="$(cat ~/api-key.txt)"
     python3 run_experiments.py \
       --validation validation-set-golden-qa-pairs.json \
       --experiment-name p1-baseline
 
-TritonAI example:
-    export OPENAI_API_KEY="$(cat ~/api-key.txt)"
+Model selection example:
+    export TRITONAI_API_KEY="$(cat ~/api-key.txt)"
     python3 run_experiments.py \
-      --base-url https://tritonai-api.ucsd.edu/v1 \
-      --model <triton-chat-model>
+      --generator-model <triton-chat-model> \
+      --judge-model <triton-chat-model> \
+      --experiment-name p1-triton-baseline
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime
@@ -33,6 +35,8 @@ ROOT = Path(__file__).resolve().parent
 METRICS_DIR = ROOT / "Metrics"
 if str(METRICS_DIR) not in sys.path:
     sys.path.insert(0, str(METRICS_DIR))
+
+TRITON_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
 
 from Metrics.rapidfire_integration_example import (
     sample_accumulate_metrics_fn,
@@ -68,14 +72,19 @@ def parse_args() -> argparse.Namespace:
         help="Where to write the returned run_evals summary JSON.",
     )
     parser.add_argument(
-        "--model",
-        default="gpt-4o-mini",
-        help="Generator model name for RFOpenAIAPIModelConfig.",
+        "--generator-model",
+        default="moonshotai.kimi-k2.5",
+        help="TritonAI chat model used for generation.",
     )
     parser.add_argument(
-        "--base-url",
-        default=None,
-        help="Optional OpenAI-compatible base URL, e.g. TritonAI.",
+        "--judge-model",
+        default="moonshotai.kimi-k2.5",
+        help="TritonAI chat model used for judge evaluation.",
+    )
+    parser.add_argument(
+        "--triton-api-key-file",
+        default="~/api-key.txt",
+        help="Path to the TritonAI API key file on DataHub.",
     )
     parser.add_argument(
         "--num-shards",
@@ -108,6 +117,34 @@ def parse_args() -> argparse.Namespace:
         help="OpenAI-compatible token-per-minute limit for throttling.",
     )
     return parser.parse_args()
+
+
+def resolve_triton_api_key(args: argparse.Namespace) -> tuple[str, str]:
+    env_key = os.getenv("TRITONAI_API_KEY")
+    if env_key and env_key.strip():
+        return env_key.strip(), "TRITONAI_API_KEY"
+
+    openai_env_key = os.getenv("OPENAI_API_KEY")
+    if openai_env_key and openai_env_key.strip():
+        return openai_env_key.strip(), "OPENAI_API_KEY"
+
+    key_path = Path(args.triton_api_key_file).expanduser()
+    if key_path.exists():
+        file_key = key_path.read_text(encoding="utf-8").strip()
+        if file_key:
+            return file_key, str(key_path)
+
+    raise SystemExit(
+        "TritonAI API key not found.\n"
+        "Set TRITONAI_API_KEY, or OPENAI_API_KEY, or provide a readable "
+        f"key file via --triton-api-key-file (current: {key_path})."
+    )
+
+
+def configure_triton_judge_env(api_key: str, judge_model: str) -> None:
+    os.environ["OPENAI_API_KEY"] = api_key
+    os.environ["JUDGE_BASE_URL"] = TRITON_BASE_URL
+    os.environ["JUDGE_MODEL"] = judge_model
 
 
 def require_rapidfire():
@@ -308,14 +345,8 @@ def build_eval_configs(
     RFLangChainRagSpec: Any,
     RFOpenAIAPIModelConfig: Any,
 ) -> list[dict[str, Any]]:
-    import os
-
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:  # pragma: no cover
-        raise SystemExit(
-            "OPENAI_API_KEY is required for RapidFire generation and judge evaluation.\n"
-            "For TritonAI, export OPENAI_API_KEY from ~/api-key.txt and pass --base-url."
-        )
+    api_key, _ = resolve_triton_api_key(args)
+    configure_triton_judge_env(api_key=api_key, judge_model=args.judge_model)
 
     chunk_settings = [
         ChunkConfig(chunk_lines=18, chunk_overlap=4),
@@ -339,10 +370,10 @@ def build_eval_configs(
                     client_config={
                         "api_key": api_key,
                         "max_retries": 2,
-                        **({"base_url": args.base_url} if args.base_url else {}),
+                        "base_url": TRITON_BASE_URL,
                     },
                     model_config={
-                        "model": args.model,
+                        "model": args.generator_model,
                         "temperature": 0.0,
                         "max_completion_tokens": 256,
                     },
@@ -423,12 +454,17 @@ def main() -> int:
     args = parse_args()
     maybe_patch_datahub()
     Experiment, RFLangChainRagSpec, RFOpenAIAPIModelConfig = require_rapidfire()
+    _, key_source = resolve_triton_api_key(args)
 
     validation_path = Path(args.validation)
     dataset = load_eval_dataset(validation_path)
     configs = build_eval_configs(args, RFLangChainRagSpec, RFOpenAIAPIModelConfig)
 
     print(f"Loaded {len(dataset)} validation examples.")
+    print(f"Using TritonAI base URL: {TRITON_BASE_URL}")
+    print(f"TritonAI key source: {key_source}")
+    print(f"Generator model: {args.generator_model}")
+    print(f"Judge model: {args.judge_model}")
     print(f"Prepared {len(configs)} RapidFire configs.")
     for idx, config in enumerate(configs, start=1):
         rag = config["openai_config"].rag
