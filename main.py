@@ -25,6 +25,7 @@ from typing import Iterable, List, Sequence
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
+from tqdm import tqdm
 
 try:
     from openai import OpenAI
@@ -38,8 +39,10 @@ except ImportError:  # pragma: no cover
 
 
 DEFAULT_DOCS_DIR = Path("sourcedocs")
-DEFAULT_CHUNK_LINES = 24
-DEFAULT_CHUNK_OVERLAP = 6
+DEFAULT_CHUNK_LINES = 18
+DEFAULT_CHUNK_OVERLAP = 4
+TRITON_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
+DEFAULT_MODEL = "moonshotai.kimi-k2.5"
 TOP_K_RETRIEVAL = 8
 TOP_K_SOURCES = 5
 MAX_TOTAL_CONTEXT_TOKENS = 2000
@@ -187,9 +190,9 @@ class CorpusIndex:
 class AnswerGenerator:
     def __init__(self, corpus: CorpusIndex):
         self.corpus = corpus
-        self.api_key = os.getenv("OPENAI_API_KEY")
-        self.base_url = os.getenv("OPENAI_BASE_URL") or None
-        self.model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+        self.api_key = os.getenv("OPENAI_API_KEY") or os.getenv("TRITONAI_API_KEY")
+        self.base_url = os.getenv("OPENAI_BASE_URL") or TRITON_BASE_URL
+        self.model = os.getenv("OPENAI_MODEL", DEFAULT_MODEL)
         self.client = None
         if self.api_key and OpenAI is not None:
             self.client = OpenAI(api_key=self.api_key, base_url=self.base_url)
@@ -198,8 +201,8 @@ class AnswerGenerator:
         if self.client is not None:
             try:
                 return self._llm_answer(question, context)
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"[WARN] LLM call failed, falling back to extractive: {exc}")
         return self._extractive_answer(question, context)
 
     def _llm_answer(self, question: str, context: str) -> str:
@@ -306,7 +309,7 @@ def run_pipeline(input_path: Path, output_path: Path, docs_dir: Path) -> None:
     generator = AnswerGenerator(corpus)
 
     outputs = []
-    for item in questions:
+    for item in tqdm(questions, desc="Answering", unit="q"):
         qid = int(item["question_id"])
         question = str(item["question"])
         retrieved = corpus.retrieve(question, top_k=TOP_K_RETRIEVAL)

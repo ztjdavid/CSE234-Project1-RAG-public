@@ -78,7 +78,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--judge-model",
-        default="moonshotai.kimi-k2.5",
+        default="claude-sonnet-4-6-aws",
         help="TritonAI chat model used for judge evaluation.",
     )
     parser.add_argument(
@@ -473,12 +473,14 @@ def ensure_parent(path: Path) -> None:
 def main() -> int:
     args = parse_args()
     maybe_patch_datahub()
-    if args.base_url and not os.getenv("JUDGE_BASE_URL"):
-        os.environ["JUDGE_BASE_URL"] = args.base_url
-    if args.model and not os.getenv("JUDGE_MODEL"):
-        os.environ["JUDGE_MODEL"] = args.model
+    if not os.getenv("JUDGE_BASE_URL"):
+        os.environ["JUDGE_BASE_URL"] = TRITON_BASE_URL
+    if not os.getenv("JUDGE_MODEL"):
+        os.environ["JUDGE_MODEL"] = args.judge_model
     Experiment, RFLangChainRagSpec, RFOpenAIAPIModelConfig = require_rapidfire()
-    _, key_source = resolve_triton_api_key(args)
+    api_key, key_source = resolve_triton_api_key(args)
+    if not os.getenv("OPENAI_API_KEY"):
+        os.environ["OPENAI_API_KEY"] = api_key
 
     validation_path = Path(args.validation)
     dataset = load_eval_dataset(validation_path)
