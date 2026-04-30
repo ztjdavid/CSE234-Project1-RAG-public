@@ -29,3 +29,5 @@ embeddings_cache/
 # IDE
 .vscode/
 .idea/
+
+tutorial_notebooks
