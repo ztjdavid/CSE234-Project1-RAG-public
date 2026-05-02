@@ -43,15 +43,94 @@ DEFAULT_CHUNK_LINES = 18
 DEFAULT_CHUNK_OVERLAP = 4
 TRITON_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
 DEFAULT_MODEL = "api-gpt-oss-120b"
-TOP_K_RETRIEVAL = 16
+FIRST_STAGE_TOP_K = 40
+TOP_K_RETRIEVAL = 8
 TOP_K_SOURCES = 3
 MAX_TOTAL_CONTEXT_TOKENS = 10000
 PROMPT_TOKEN_RESERVE = 350
 MAX_SERIALIZED_CONTEXT_TOKENS = MAX_TOTAL_CONTEXT_TOKENS - PROMPT_TOKEN_RESERVE
 
+STOPWORDS = {
+    "about",
+    "after",
+    "also",
+    "and",
+    "are",
+    "can",
+    "does",
+    "for",
+    "from",
+    "how",
+    "into",
+    "its",
+    "rapidfire",
+    "the",
+    "their",
+    "this",
+    "through",
+    "what",
+    "when",
+    "where",
+    "which",
+    "why",
+    "with",
+}
+
+QUERY_EXPANSIONS = (
+    (
+        r"\bic\s+ops?\b|\bic\s+operations?\b|interactive\s+control",
+        "interactive control operations ic ops stop resume clone modify clone-modify delete",
+    ),
+    (
+        r"\brag\b",
+        "retrieval augmented generation retriever retrieval embedding vector store reranking context",
+    ),
+    (
+        r"\brflangchainragspec\b|document[_\s-]?template",
+        "RFLangChainRagSpec document_template default_template serialize_documents metadata Document",
+    ),
+    (
+        r"\brfopenaiapimodelconfig\b|rate\s+limit|rate\s+limiting|rpm|tpm",
+        "RFOpenAIAPIModelConfig rpm_limit tpm_limit requests per minute tokens per minute throttling quota",
+    ),
+    (
+        r"\balgebraic\b|\bdistributive\b|online\s+aggregation",
+        "online aggregation algebraic metrics distributive metrics confidence intervals value range",
+    ),
+    (
+        r"\bllm\b",
+        "large language model",
+    ),
+)
+
 
 def _normalize_ws(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
+
+
+def _tokenize(text: str) -> List[str]:
+    return re.findall(r"[a-z0-9_]+", text.lower())
+
+
+def _content_terms(text: str) -> set[str]:
+    return {token for token in _tokenize(text) if len(token) > 2 and token not in STOPWORDS}
+
+
+def _expand_query(query: str) -> str:
+    expanded = [query]
+    lowered = query.lower()
+    for pattern, addition in QUERY_EXPANSIONS:
+        if re.search(pattern, lowered):
+            expanded.append(addition)
+    return " ".join(expanded)
+
+
+def _minmax(scores: np.ndarray) -> np.ndarray:
+    lo = float(np.min(scores))
+    hi = float(np.max(scores))
+    if hi <= lo:
+        return np.zeros_like(scores, dtype=float)
+    return (scores - lo) / (hi - lo)
 
 
 def _is_heading(line: str) -> bool:
@@ -82,15 +161,16 @@ class CorpusIndex:
             raise ValueError(f"No .rst files found under {docs_dir}")
 
         self.chunk_texts = [self._chunk_retrieval_text(chunk) for chunk in self.chunks]
-        tokenized = [re.findall(r"[a-z0-9]+", t.lower()) for t in self.chunk_texts]
+        tokenized = [_tokenize(t) for t in self.chunk_texts]
         self.bm25 = BM25Okapi(tokenized)
+        self._chunk_terms = [_content_terms(text) for text in self.chunk_texts]
 
         from sentence_transformers import SentenceTransformer
         self._dense_model = SentenceTransformer(
             "sentence-transformers/all-MiniLM-L6-v2", device="cpu"
         )
         self._chunk_embs = self._dense_model.encode(
-            [chunk.text for chunk in self.chunks],
+            self.chunk_texts,
             batch_size=32,
             normalize_embeddings=True,
             show_progress_bar=False,
@@ -146,9 +226,10 @@ class CorpusIndex:
     def retrieve(self, query: str, top_k: int = TOP_K_RETRIEVAL) -> List[tuple[Chunk, float]]:
         n = len(self.chunks)
         rrf_k = 60
+        expanded_query = _expand_query(query)
 
         # BM25 ranks
-        bm25_scores = self.bm25.get_scores(re.findall(r"[a-z0-9]+", query.lower()))
+        bm25_scores = self.bm25.get_scores(_tokenize(expanded_query))
         bm25_order = np.argsort(-bm25_scores)
         bm25_rank = np.empty(n, dtype=int)
         bm25_rank[bm25_order] = np.arange(n)
@@ -164,9 +245,81 @@ class CorpusIndex:
 
         # RRF fusion
         rrf_scores = 1.0 / (rrf_k + bm25_rank) + 1.0 / (rrf_k + dense_rank)
-        ranked = np.argsort(-rrf_scores)
+        rrf_order = np.argsort(-rrf_scores)
 
-        return [(self.chunks[int(i)], float(rrf_scores[i])) for i in ranked[:top_k]]
+        fetch_k = min(n, max(top_k, FIRST_STAGE_TOP_K))
+        candidate_ids = np.unique(
+            np.concatenate(
+                [
+                    bm25_order[:fetch_k],
+                    dense_order[:fetch_k],
+                    rrf_order[:fetch_k],
+                ]
+            )
+        )
+
+        bm25_norm = _minmax(bm25_scores)
+        dense_norm = _minmax(dense_scores)
+        rrf_norm = _minmax(rrf_scores)
+        query_terms = _content_terms(expanded_query)
+        query_identifiers = self._query_identifiers(query)
+
+        rescored = [
+            (
+                int(i),
+                self._cheap_rerank_score(
+                    int(i),
+                    query_terms=query_terms,
+                    query_identifiers=query_identifiers,
+                    bm25_score=float(bm25_norm[i]),
+                    dense_score=float(dense_norm[i]),
+                    rrf_score=float(rrf_norm[i]),
+                ),
+            )
+            for i in candidate_ids
+        ]
+        rescored.sort(key=lambda item: item[1], reverse=True)
+
+        return [(self.chunks[i], score) for i, score in rescored[:top_k]]
+
+    def _query_identifiers(self, query: str) -> set[str]:
+        identifiers = set()
+        for match in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", query):
+            lowered = match.lower()
+            if lowered in STOPWORDS:
+                continue
+            if "_" in lowered or any(char.isdigit() for char in lowered) or len(match) >= 8:
+                identifiers.add(lowered)
+        return identifiers
+
+    def _cheap_rerank_score(
+        self,
+        chunk_idx: int,
+        *,
+        query_terms: set[str],
+        query_identifiers: set[str],
+        bm25_score: float,
+        dense_score: float,
+        rrf_score: float,
+    ) -> float:
+        chunk = self.chunks[chunk_idx]
+        chunk_terms = self._chunk_terms[chunk_idx]
+        text_lower = self.chunk_texts[chunk_idx].lower()
+        heading_terms = _content_terms(f"{chunk.file} {chunk.heading}")
+
+        overlap = len(query_terms & chunk_terms) / max(1, len(query_terms))
+        heading_overlap = len(query_terms & heading_terms) / max(1, len(query_terms))
+        identifier_overlap = sum(1 for ident in query_identifiers if ident in text_lower)
+        identifier_score = identifier_overlap / max(1, len(query_identifiers))
+
+        return (
+            0.34 * dense_score
+            + 0.30 * bm25_score
+            + 0.16 * rrf_score
+            + 0.12 * overlap
+            + 0.05 * heading_overlap
+            + 0.03 * identifier_score
+        )
 
     def build_context(self, retrieved: Sequence[tuple[Chunk, float]], token_budget: int) -> tuple[str, List[tuple[Chunk, float]]]:
         serialized_parts: List[str] = []
