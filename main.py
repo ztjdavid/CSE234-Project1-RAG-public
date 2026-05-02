@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Iterable, List, Sequence
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
+from rank_bm25 import BM25Okapi
 from tqdm import tqdm
 
 try:
@@ -42,10 +42,10 @@ DEFAULT_DOCS_DIR = Path("sourcedocs")
 DEFAULT_CHUNK_LINES = 18
 DEFAULT_CHUNK_OVERLAP = 4
 TRITON_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
-DEFAULT_MODEL = "moonshotai.kimi-k2.5"
-TOP_K_RETRIEVAL = 8
-TOP_K_SOURCES = 5
-MAX_TOTAL_CONTEXT_TOKENS = 2000
+DEFAULT_MODEL = "api-gpt-oss-120b"
+TOP_K_RETRIEVAL = 16
+TOP_K_SOURCES = 3
+MAX_TOTAL_CONTEXT_TOKENS = 10000
 PROMPT_TOKEN_RESERVE = 350
 MAX_SERIALIZED_CONTEXT_TOKENS = MAX_TOTAL_CONTEXT_TOKENS - PROMPT_TOKEN_RESERVE
 
@@ -81,15 +81,20 @@ class CorpusIndex:
         if not self.chunks:
             raise ValueError(f"No .rst files found under {docs_dir}")
 
-        self.vectorizer = TfidfVectorizer(
-            lowercase=True,
-            strip_accents="unicode",
-            ngram_range=(1, 2),
-            stop_words="english",
-            sublinear_tf=True,
-        )
         self.chunk_texts = [self._chunk_retrieval_text(chunk) for chunk in self.chunks]
-        self.matrix = self.vectorizer.fit_transform(self.chunk_texts)
+        tokenized = [re.findall(r"[a-z0-9]+", t.lower()) for t in self.chunk_texts]
+        self.bm25 = BM25Okapi(tokenized)
+
+        from sentence_transformers import SentenceTransformer
+        self._dense_model = SentenceTransformer(
+            "sentence-transformers/all-MiniLM-L6-v2", device="cpu"
+        )
+        self._chunk_embs = self._dense_model.encode(
+            [chunk.text for chunk in self.chunks],
+            batch_size=32,
+            normalize_embeddings=True,
+            show_progress_bar=False,
+        )
 
     def _build_chunks(self) -> List[Chunk]:
         chunks: List[Chunk] = []
@@ -138,27 +143,37 @@ class CorpusIndex:
             f"{chunk.text.strip()}"
         )
 
-    def retrieve(self, query: str, top_k: int = TOP_K_RETRIEVAL) -> List[Chunk]:
-        query_vec = self.vectorizer.transform([query])
-        scores = (self.matrix @ query_vec.T).toarray().ravel()
-        ranked = np.argsort(-scores)
-        out: List[Chunk] = []
-        for idx in ranked[:top_k]:
-            if scores[idx] <= 0:
-                continue
-            out.append(self.chunks[int(idx)])
-        if out:
-            return out
+    def retrieve(self, query: str, top_k: int = TOP_K_RETRIEVAL) -> List[tuple[Chunk, float]]:
+        n = len(self.chunks)
+        rrf_k = 60
 
-        # Extremely defensive fallback if the query vector is fully OOV.
-        return self.chunks[: min(top_k, len(self.chunks))]
+        # BM25 ranks
+        bm25_scores = self.bm25.get_scores(re.findall(r"[a-z0-9]+", query.lower()))
+        bm25_order = np.argsort(-bm25_scores)
+        bm25_rank = np.empty(n, dtype=int)
+        bm25_rank[bm25_order] = np.arange(n)
 
-    def build_context(self, retrieved: Sequence[Chunk], token_budget: int) -> tuple[str, List[Chunk]]:
+        # Dense ranks
+        query_emb = self._dense_model.encode(
+            [query], normalize_embeddings=True, show_progress_bar=False
+        )
+        dense_scores = (self._chunk_embs @ query_emb.T).ravel()
+        dense_order = np.argsort(-dense_scores)
+        dense_rank = np.empty(n, dtype=int)
+        dense_rank[dense_order] = np.arange(n)
+
+        # RRF fusion
+        rrf_scores = 1.0 / (rrf_k + bm25_rank) + 1.0 / (rrf_k + dense_rank)
+        ranked = np.argsort(-rrf_scores)
+
+        return [(self.chunks[int(i)], float(rrf_scores[i])) for i in ranked[:top_k]]
+
+    def build_context(self, retrieved: Sequence[tuple[Chunk, float]], token_budget: int) -> tuple[str, List[tuple[Chunk, float]]]:
         serialized_parts: List[str] = []
-        kept: List[Chunk] = []
+        kept: List[tuple[Chunk, float]] = []
         used = 0
 
-        for chunk in retrieved:
+        for chunk, score in retrieved:
             rendered = self.serialize_chunk(chunk)
             cost = self.token_count(rendered)
             separator_cost = 2 if serialized_parts else 0
@@ -167,10 +182,10 @@ class CorpusIndex:
             if not kept and cost > token_budget:
                 trimmed = self._trim_to_tokens(rendered, token_budget)
                 serialized_parts.append(trimmed)
-                kept.append(chunk)
+                kept.append((chunk, score))
                 break
             serialized_parts.append(rendered)
-            kept.append(chunk)
+            kept.append((chunk, score))
             used += separator_cost + cost
 
         return "\n\n".join(serialized_parts), kept
@@ -198,12 +213,11 @@ class AnswerGenerator:
             self.client = OpenAI(api_key=self.api_key, base_url=self.base_url)
 
     def answer(self, question: str, context: str) -> str:
-        if self.client is not None:
-            try:
-                return self._llm_answer(question, context)
-            except Exception as exc:
-                print(f"[WARN] LLM call failed, falling back to extractive: {exc}")
-        return self._extractive_answer(question, context)
+        if self.client is None:
+            raise RuntimeError(
+                "No LLM client available. Set OPENAI_API_KEY or TRITONAI_API_KEY."
+            )
+        return self._llm_answer(question, context)
 
     def _llm_answer(self, question: str, context: str) -> str:
         system = (
@@ -285,10 +299,20 @@ def load_questions(path: Path) -> list[dict]:
     return data
 
 
-def dedupe_sources(chunks: Iterable[Chunk], limit: int = TOP_K_SOURCES) -> List[dict]:
+def dedupe_sources(
+    scored_chunks: Iterable[tuple[Chunk, float]],
+    limit: int = TOP_K_SOURCES,
+    score_threshold: float = 0.5,
+) -> List[dict]:
+    items = list(scored_chunks)
+    top_score = items[0][1] if items else 0.0
+    cutoff = top_score * score_threshold if top_score > 0 else float("-inf")
+
     sources: List[dict] = []
     seen = set()
-    for chunk in chunks:
+    for chunk, score in items:
+        if score < cutoff:
+            break
         key = (chunk.file, chunk.start_line, chunk.end_line)
         if key in seen:
             continue
@@ -326,6 +350,7 @@ def run_pipeline(input_path: Path, output_path: Path, docs_dir: Path) -> None:
                 "sources": dedupe_sources(kept_chunks, limit=TOP_K_SOURCES),
             }
         )
+
 
     output_path.write_text(json.dumps(outputs, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

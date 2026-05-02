@@ -73,7 +73,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--generator-model",
-        default="moonshotai.kimi-k2.5",
+        default="claude-sonnet-4-6-aws",
         help="TritonAI chat model used for generation.",
     )
     parser.add_argument(
