@@ -29,12 +29,21 @@ import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Sequence
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 METRICS_DIR = ROOT / "Metrics"
 if str(METRICS_DIR) not in sys.path:
     sys.path.insert(0, str(METRICS_DIR))
+
+# Ray actors do not inherit sys.path mutations from the driver; they only
+# inherit env vars. Push METRICS_DIR onto PYTHONPATH so imports like
+# `from project1_eval import ...` (used by Metrics/rapidfire_integration_example.py)
+# resolve inside the worker processes.
+_existing_pythonpath = os.environ.get("PYTHONPATH", "")
+_pythonpath_entries = _existing_pythonpath.split(os.pathsep) if _existing_pythonpath else []
+if str(METRICS_DIR) not in _pythonpath_entries:
+    os.environ["PYTHONPATH"] = os.pathsep.join([str(METRICS_DIR), *_pythonpath_entries])
 
 TRITON_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
 
@@ -73,12 +82,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--generator-model",
-        default="claude-sonnet-4-6-aws",
+        default="api-gpt-oss-120b",
         help="TritonAI chat model used for generation.",
     )
     parser.add_argument(
         "--judge-model",
-        default="claude-sonnet-4-6-aws",
+        default="api-gpt-oss-120b",
         help="TritonAI chat model used for judge evaluation.",
     )
     parser.add_argument(
@@ -150,7 +159,11 @@ def configure_triton_judge_env(api_key: str, judge_model: str) -> None:
 def require_rapidfire():
     try:
         from rapidfireai import Experiment
-        from rapidfireai.automl import RFLangChainRagSpec, RFOpenAIAPIModelConfig
+        from rapidfireai.automl import (
+            RFGridSearch,
+            RFLangChainRagSpec,
+            RFOpenAIAPIModelConfig,
+        )
     except ImportError as exc:  # pragma: no cover
         raise SystemExit(
             "RapidFire AI is not installed in this environment.\n"
@@ -158,7 +171,23 @@ def require_rapidfire():
             "  pip install rapidfireai\n"
             "  rapidfireai init --evals\n"
         ) from exc
-    return Experiment, RFLangChainRagSpec, RFOpenAIAPIModelConfig
+    return Experiment, RFGridSearch, RFLangChainRagSpec, RFOpenAIAPIModelConfig
+
+
+def require_reranker_class() -> Any:
+    """Resolve the CrossEncoderReranker class via RapidFire's registry."""
+    try:
+        from rapidfireai.evals.utils.constants import RERANKER_CLASS_REGISTRY
+    except ImportError as exc:  # pragma: no cover
+        raise SystemExit(
+            "RapidFire reranker registry is unavailable; reinstall rapidfireai."
+        ) from exc
+    cls = RERANKER_CLASS_REGISTRY.get("CrossEncoderReranker")
+    if cls is None:  # pragma: no cover
+        raise SystemExit(
+            "CrossEncoderReranker is not registered in this rapidfireai build."
+        )
+    return cls
 
 
 def require_langchain():
@@ -185,10 +214,53 @@ def maybe_patch_datahub() -> None:
         pass
 
 
+EMBEDDING_MODELS: dict[str, str] = {
+    "minilm": "sentence-transformers/all-MiniLM-L6-v2",
+    "bge":    "BAAI/bge-small-en-v1.5",
+}
+
+RERANKER_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L6-v2"
+
+# Final number of chunks the LLM sees. Reranker variants over-retrieve and
+# narrow back to this same final count for a fair comparison.
+FINAL_TOP_K = 5
+RERANKER_PRE_TOP_K = 12
+
+
 @dataclass(frozen=True)
-class ChunkConfig:
+class ExperimentConfig:
+    """One cell in the chunking x embedding x reranker grid."""
+
+    name: str
     chunk_lines: int
     chunk_overlap: int
+    embedding_key: str       # key into EMBEDDING_MODELS
+    use_reranker: bool
+
+
+# 2 chunk sizes x 2 embedding models x 2 reranker on/off = 8 configs.
+# Matches the PDF tip: "RFGridSearch over chunking sizes, embedding models,
+# and rerankers". search_type is held at "similarity"; FINAL_TOP_K=5 across
+# the board so each config sends the same chunk count to the generator.
+def _build_experiment_configs() -> list[ExperimentConfig]:
+    configs: list[ExperimentConfig] = []
+    for chunk_lines, chunk_overlap, chunk_tag in [(20, 4, "small"), (40, 8, "medium")]:
+        for emb_key in EMBEDDING_MODELS:
+            for use_reranker in (False, True):
+                rerank_tag = "rerank" if use_reranker else "norerank"
+                configs.append(
+                    ExperimentConfig(
+                        name=f"{chunk_tag}-{emb_key}-{rerank_tag}",
+                        chunk_lines=chunk_lines,
+                        chunk_overlap=chunk_overlap,
+                        embedding_key=emb_key,
+                        use_reranker=use_reranker,
+                    )
+                )
+    return configs
+
+
+EXPERIMENT_CONFIGS: list[ExperimentConfig] = _build_experiment_configs()
 
 
 class RSTChunkLoader:
@@ -322,39 +394,47 @@ def postprocess_batch(batch: dict[str, list]) -> dict[str, list]:
 
 def build_rag_spec(
     docs_dir: Path,
-    chunk_cfg: ChunkConfig,
-    search_type: str,
-    k: int,
+    spec: ExperimentConfig,
     RFLangChainRagSpec: Any,
 ) -> Any:
     _, HuggingFaceEmbeddings = require_langchain()
 
-    search_cfg: Dict[str, Any] = {"type": search_type, "k": k}
-    if search_type == "mmr":
-        search_cfg["fetch_k"] = max(12, k * 2)
-        search_cfg["lambda_mult"] = 0.5
+    if spec.use_reranker:
+        # Over-retrieve, then let the cross-encoder pick the final FINAL_TOP_K.
+        search_cfg = {"type": "similarity", "k": RERANKER_PRE_TOP_K}
+        reranker_cfg = {
+            "class": require_reranker_class(),
+            "model_name": RERANKER_MODEL_NAME,
+            "model_kwargs": {"device": "cpu"},
+            "top_n": FINAL_TOP_K,
+        }
+    else:
+        search_cfg = {"type": "similarity", "k": FINAL_TOP_K}
+        reranker_cfg = None
 
     return RFLangChainRagSpec(
         document_loader=RSTChunkLoader(
             docs_dir=docs_dir,
-            chunk_lines=chunk_cfg.chunk_lines,
-            chunk_overlap=chunk_cfg.chunk_overlap,
+            chunk_lines=spec.chunk_lines,
+            chunk_overlap=spec.chunk_overlap,
         ),
         text_splitter=None,
         embedding_cfg={
             "class": HuggingFaceEmbeddings,
-            "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+            "model_name": EMBEDDING_MODELS[spec.embedding_key],
             "model_kwargs": {"device": "cpu"},
             "encode_kwargs": {"normalize_embeddings": True, "batch_size": 32},
         },
         vector_store_cfg={"type": "faiss"},
         search_cfg=search_cfg,
+        reranker_cfg=reranker_cfg,
         document_template=render_doc,
     )
 
 
 def build_eval_configs(
     args: argparse.Namespace,
+    RFGridSearch: Any,
     RFLangChainRagSpec: Any,
     RFOpenAIAPIModelConfig: Any,
 ) -> list[dict[str, Any]]:
@@ -365,57 +445,51 @@ def build_eval_configs(
             "For TritonAI, export OPENAI_API_KEY from ~/api-key.txt and pass --base-url."
         )
 
-    chunk_settings = [
-        ChunkConfig(chunk_lines=18, chunk_overlap=4),
-        ChunkConfig(chunk_lines=30, chunk_overlap=6),
-    ]
-    search_types = ["similarity", "mmr"]
-    top_ks = [5, 8]
+    base_configs: list[dict[str, Any]] = []
+    for spec in EXPERIMENT_CONFIGS:
+        rag = build_rag_spec(
+            docs_dir=Path(args.docs_dir),
+            spec=spec,
+            RFLangChainRagSpec=RFLangChainRagSpec,
+        )
+        openai_cfg = RFOpenAIAPIModelConfig(
+            client_config={
+                "api_key": api_key,
+                "max_retries": 2,
+                "base_url": TRITON_BASE_URL,
+            },
+            model_config={
+                "model": args.generator_model,
+                "temperature": 0.0,
+                "max_completion_tokens": 256,
+            },
+            rpm_limit=args.rpm_limit,
+            tpm_limit=args.tpm_limit,
+            rag=rag,
+            prompt_manager=None,
+        )
 
-    configs: list[dict[str, Any]] = []
-    for chunk_cfg in chunk_settings:
-        for search_type in search_types:
-            for top_k in top_ks:
-                rag = build_rag_spec(
-                    docs_dir=Path(args.docs_dir),
-                    chunk_cfg=chunk_cfg,
-                    search_type=search_type,
-                    k=top_k,
-                    RFLangChainRagSpec=RFLangChainRagSpec,
-                )
-                openai_cfg = RFOpenAIAPIModelConfig(
-                    client_config={
-                        "api_key": api_key,
-                        "max_retries": 2,
-                        "base_url": TRITON_BASE_URL,
-                    },
-                    model_config={
-                        "model": args.generator_model,
-                        "temperature": 0.0,
-                        "max_completion_tokens": 256,
-                    },
-                    rpm_limit=args.rpm_limit,
-                    tpm_limit=args.tpm_limit,
-                    rag=rag,
-                    prompt_manager=None,
-                )
+        base_configs.append(
+            {
+                "pipeline": openai_cfg,
+                "batch_size": args.batch_size,
+                "preprocess_fn": preprocess_batch,
+                "postprocess_fn": postprocess_batch,
+                "compute_metrics_fn": sample_compute_metrics_fn,
+                "accumulate_metrics_fn": sample_accumulate_metrics_fn,
+                "online_strategy_kwargs": {
+                    "strategy_name": "normal",
+                    "confidence_level": 0.95,
+                    "use_fpc": True,
+                },
+            }
+        )
 
-                configs.append(
-                    {
-                        "pipeline": openai_cfg,
-                        "batch_size": args.batch_size,
-                        "preprocess_fn": preprocess_batch,
-                        "postprocess_fn": postprocess_batch,
-                        "compute_metrics_fn": sample_compute_metrics_fn,
-                        "accumulate_metrics_fn": sample_accumulate_metrics_fn,
-                        "online_strategy_kwargs": {
-                            "strategy_name": "normal",
-                            "confidence_level": 0.95,
-                            "use_fpc": True,
-                        },
-                    }
-                )
-    return configs
+    # Run the configs through RFGridSearch so RapidFire can later expand any
+    # nested List(...) hyperparameters and so the run_evals path matches the
+    # idiomatic "config group" the project statement describes.
+    grid = RFGridSearch(configs=base_configs)
+    return grid.get_runs(seed=42)
 
 
 def create_experiment(name: str, experiments_path: str, Experiment: Any) -> Any:
@@ -477,30 +551,28 @@ def main() -> int:
         os.environ["JUDGE_BASE_URL"] = TRITON_BASE_URL
     if not os.getenv("JUDGE_MODEL"):
         os.environ["JUDGE_MODEL"] = args.judge_model
-    Experiment, RFLangChainRagSpec, RFOpenAIAPIModelConfig = require_rapidfire()
+    Experiment, RFGridSearch, RFLangChainRagSpec, RFOpenAIAPIModelConfig = require_rapidfire()
     api_key, key_source = resolve_triton_api_key(args)
     if not os.getenv("OPENAI_API_KEY"):
         os.environ["OPENAI_API_KEY"] = api_key
 
     validation_path = Path(args.validation)
     dataset = load_eval_dataset(validation_path)
-    configs = build_eval_configs(args, RFLangChainRagSpec, RFOpenAIAPIModelConfig)
+    configs = build_eval_configs(args, RFGridSearch, RFLangChainRagSpec, RFOpenAIAPIModelConfig)
 
     print(f"Loaded {len(dataset)} validation examples.")
     print(f"Using TritonAI base URL: {TRITON_BASE_URL}")
     print(f"TritonAI key source: {key_source}")
     print(f"Generator model: {args.generator_model}")
     print(f"Judge model: {args.judge_model}")
-    print(f"Prepared {len(configs)} RapidFire configs.")
-    for idx, config in enumerate(configs, start=1):
-        rag = config["pipeline"].rag
-        search_type = getattr(rag, "search_type", None)
-        search_kwargs = getattr(rag, "search_kwargs", {})
-        loader = getattr(rag, "document_loader", None)
+    print(f"Prepared {len(configs)} RapidFire configs (RFGridSearch).")
+    for spec in EXPERIMENT_CONFIGS:
+        embedding = EMBEDDING_MODELS[spec.embedding_key]
+        rerank_label = f"on(top_n={FINAL_TOP_K},pre_k={RERANKER_PRE_TOP_K})" if spec.use_reranker else "off"
         print(
-            f"  Config {idx}: chunk_lines={getattr(loader, 'chunk_lines', '?')}, "
-            f"overlap={getattr(loader, 'chunk_overlap', '?')}, "
-            f"search={search_type}, k={search_kwargs.get('k')}"
+            f"  {spec.name}: chunk_lines={spec.chunk_lines}, "
+            f"overlap={spec.chunk_overlap}, embedding={embedding}, "
+            f"reranker={rerank_label}, final_k={FINAL_TOP_K}"
         )
 
     experiment = create_experiment(
@@ -526,7 +598,7 @@ def main() -> int:
         print(
             f"Best run: {best['run_id']} "
             f"score={best['score']:.4f} "
-            f"metrics={best['aggregated_metrics']}"
+            f"metrics={best['metrics']}"
         )
     print(f"Saved results summary to {output_path}")
     return 0

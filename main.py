@@ -38,7 +38,7 @@ except ImportError:  # pragma: no cover
     tiktoken = None
 
 
-DEFAULT_DOCS_DIR = Path("sourcedocs")
+DEFAULT_DOCS_DIR = Path(__file__).resolve().parent / "sourcedocs"
 DEFAULT_CHUNK_LINES = 18
 DEFAULT_CHUNK_OVERLAP = 4
 TRITON_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
@@ -46,7 +46,10 @@ DEFAULT_MODEL = "api-gpt-oss-120b"
 FIRST_STAGE_TOP_K = 40
 TOP_K_RETRIEVAL = 8
 TOP_K_SOURCES = 3
-MAX_TOTAL_CONTEXT_TOKENS = 10000
+# PDF section 2: per-query LLM input budget is 2000 tokens INCLUDING system
+# prompt, question, and retrieved context. Reserve covers system prompt (~30
+# tokens) + user-message scaffolding + question text.
+MAX_TOTAL_CONTEXT_TOKENS = 2000
 PROMPT_TOKEN_RESERVE = 350
 MAX_SERIALIZED_CONTEXT_TOKENS = MAX_TOTAL_CONTEXT_TOKENS - PROMPT_TOKEN_RESERVE
 
@@ -355,10 +358,22 @@ class CorpusIndex:
         return " ".join(words[:fallback_budget]).strip()
 
 
+def _read_api_key_file() -> str | None:
+    path = Path("~/api-key.txt").expanduser()
+    if not path.exists():
+        return None
+    key = path.read_text(encoding="utf-8").strip()
+    return key or None
+
+
 class AnswerGenerator:
     def __init__(self, corpus: CorpusIndex):
         self.corpus = corpus
-        self.api_key = os.getenv("OPENAI_API_KEY") or os.getenv("TRITONAI_API_KEY")
+        self.api_key = (
+            os.getenv("OPENAI_API_KEY")
+            or os.getenv("TRITONAI_API_KEY")
+            or _read_api_key_file()
+        )
         self.base_url = os.getenv("OPENAI_BASE_URL") or TRITON_BASE_URL
         self.model = os.getenv("OPENAI_MODEL", DEFAULT_MODEL)
         self.client = None
