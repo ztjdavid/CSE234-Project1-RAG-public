@@ -39,13 +39,16 @@ except ImportError:  # pragma: no cover
 
 
 DEFAULT_DOCS_DIR = Path(__file__).resolve().parent / "sourcedocs"
-DEFAULT_CHUNK_LINES = 18
-DEFAULT_CHUNK_OVERLAP = 4
+# Sections shorter than MAX_SECTION_TOKENS stay as a single chunk so that the
+# whole topical unit travels together. Longer sections are paragraph-packed
+# into chunks of ~TARGET_CHUNK_TOKENS.
+TARGET_CHUNK_TOKENS = 300
+MAX_SECTION_TOKENS = 700
 TRITON_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
 DEFAULT_MODEL = "api-gpt-oss-120b"
 FIRST_STAGE_TOP_K = 30
 TOP_K_RETRIEVAL = 8
-TOP_K_SOURCES = 3
+TOP_K_SOURCES = 5
 RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 # PDF section 2: per-query LLM input budget is 2000 tokens INCLUDING system
 # prompt, question, and retrieved context. Reserve covers system prompt (~30
@@ -125,8 +128,17 @@ def _expand_query(query: str) -> str:
     return " ".join(expanded)
 
 
-def _is_heading(line: str) -> bool:
-    return bool(line.strip()) and not line.startswith(" ") and not line.startswith("..")
+_RST_UNDERLINE_CHARS = set("=-~^\"'*+#:.`")
+
+
+def _is_rst_underline(line: str) -> bool:
+    stripped = line.strip()
+    if len(stripped) < 3:
+        return False
+    char = stripped[0]
+    if char not in _RST_UNDERLINE_CHARS:
+        return False
+    return all(c == char for c in stripped)
 
 
 @dataclass(frozen=True)
@@ -143,10 +155,15 @@ class Chunk:
 
 
 class CorpusIndex:
-    def __init__(self, docs_dir: Path, chunk_lines: int, chunk_overlap: int):
+    def __init__(
+        self,
+        docs_dir: Path,
+        target_chunk_tokens: int = TARGET_CHUNK_TOKENS,
+        max_section_tokens: int = MAX_SECTION_TOKENS,
+    ):
         self.docs_dir = docs_dir
-        self.chunk_lines = chunk_lines
-        self.chunk_overlap = chunk_overlap
+        self.target_chunk_tokens = target_chunk_tokens
+        self.max_section_tokens = max_section_tokens
         self.encoding = tiktoken.get_encoding("cl100k_base") if tiktoken else None
         self.chunks = self._build_chunks()
         if not self.chunks:
@@ -163,32 +180,130 @@ class CorpusIndex:
         chunks: List[Chunk] = []
         for path in sorted(self.docs_dir.glob("*.rst")):
             lines = path.read_text(encoding="utf-8").splitlines()
-            last_heading = path.name
-            start = 0
-            step = max(1, self.chunk_lines - self.chunk_overlap)
+            for section in self._extract_sections(lines, path.name):
+                chunks.extend(self._chunk_section(section, path.name))
+        return chunks
 
-            while start < len(lines):
-                end = min(len(lines), start + self.chunk_lines)
-                window = lines[start:end]
-                text = "\n".join(window).strip()
-                if text:
-                    for line in reversed(window):
-                        if _is_heading(line):
-                            last_heading = line.strip()
-                            break
+    def _extract_sections(self, lines: List[str], filename: str) -> List[dict]:
+        """Split an RST file into [heading + body] sections.
 
-                    chunks.append(
-                        Chunk(
-                            file=path.name,
-                            start_line=start + 1,
-                            end_line=end,
-                            text=text,
-                            heading=last_heading,
-                        )
-                    )
-                if end == len(lines):
-                    break
-                start += step
+        A section runs from a heading line to the line before the next heading
+        (any level — we treat all headings as section boundaries for chunking).
+        Content before the first heading is its own section keyed by filename.
+        """
+        n = len(lines)
+        heading_idxs: List[tuple[int, str]] = []
+        i = 0
+        while i < n - 1:
+            text_line = lines[i]
+            under_line = lines[i + 1]
+            # Headings sit at column 0; skip indented lines so `...` and other
+            # underline-shaped characters inside code blocks don't count.
+            if (
+                text_line
+                and not text_line[:1].isspace()
+                and text_line.strip()
+                and not under_line[:1].isspace()
+                and _is_rst_underline(under_line)
+            ):
+                heading_idxs.append((i, text_line.strip()))
+                i += 2
+            else:
+                i += 1
+
+        sections: List[dict] = []
+        if not heading_idxs:
+            sections.append({"heading": filename, "start_line": 1, "end_line": n, "lines": lines})
+            return sections
+
+        first = heading_idxs[0][0]
+        if first > 0 and any(line.strip() for line in lines[:first]):
+            sections.append({
+                "heading": filename,
+                "start_line": 1,
+                "end_line": first,
+                "lines": lines[:first],
+            })
+
+        for j, (idx, text) in enumerate(heading_idxs):
+            end = heading_idxs[j + 1][0] if j + 1 < len(heading_idxs) else n
+            sections.append({
+                "heading": text,
+                "start_line": idx + 1,
+                "end_line": end,
+                "lines": lines[idx:end],
+            })
+        return sections
+
+    def _chunk_section(self, section: dict, filename: str) -> List[Chunk]:
+        text = "\n".join(section["lines"]).strip()
+        if not text:
+            return []
+        if self.token_count(text) <= self.max_section_tokens:
+            return [Chunk(
+                file=filename,
+                start_line=section["start_line"],
+                end_line=section["end_line"],
+                text=text,
+                heading=section["heading"],
+            )]
+        return self._split_section_by_paragraph(section, filename)
+
+    def _split_section_by_paragraph(self, section: dict, filename: str) -> List[Chunk]:
+        """Greedy-pack paragraphs into chunks of ~target_chunk_tokens.
+
+        Paragraphs are blank-line separated. Each chunk records the precise
+        line span it covers in the original file so that source citations
+        remain accurate.
+        """
+        lines = section["lines"]
+        base = section["start_line"]  # 1-indexed line of lines[0]
+        heading = section["heading"]
+
+        paragraphs: List[tuple[int, int]] = []  # (start, end) indices into `lines`, end exclusive
+        i = 0
+        while i < len(lines):
+            while i < len(lines) and not lines[i].strip():
+                i += 1
+            ps = i
+            while i < len(lines) and lines[i].strip():
+                i += 1
+            if ps < i:
+                paragraphs.append((ps, i))
+
+        chunks: List[Chunk] = []
+        cur_start: int | None = None
+        cur_end: int = 0
+        cur_pieces: List[str] = []
+        cur_tokens = 0
+
+        def flush() -> None:
+            nonlocal cur_start, cur_end, cur_pieces, cur_tokens
+            if cur_start is None or not cur_pieces:
+                cur_start, cur_end, cur_pieces, cur_tokens = None, 0, [], 0
+                return
+            chunks.append(Chunk(
+                file=filename,
+                start_line=base + cur_start,
+                end_line=base + cur_end - 1,
+                text="\n\n".join(cur_pieces).strip(),
+                heading=heading,
+            ))
+            cur_start, cur_end, cur_pieces, cur_tokens = None, 0, [], 0
+
+        for ps, pe in paragraphs:
+            para = "\n".join(lines[ps:pe])
+            ptokens = self.token_count(para)
+            if cur_pieces and cur_tokens + ptokens > self.target_chunk_tokens:
+                flush()
+            if cur_start is None:
+                cur_start = ps
+            cur_end = pe
+            cur_pieces.append(para)
+            cur_tokens += ptokens
+            if cur_tokens >= self.target_chunk_tokens:
+                flush()
+        flush()
         return chunks
 
     def _chunk_retrieval_text(self, chunk: Chunk) -> str:
@@ -291,14 +406,18 @@ class AnswerGenerator:
 
     def _llm_answer(self, question: str, context: str) -> str:
         system = (
-            "You answer questions about RapidFire AI documentation. "
-            "Use only the provided context. If the context is insufficient, say so briefly. "
-            "Keep the answer concise and factual."
+            "You answer questions about RapidFire AI documentation using only the "
+            "retrieved context. Be thorough: cover every aspect of the question that "
+            "the context supports. If the question asks about a list (parameters, "
+            "options, operations, modes, return values, etc.), enumerate every item "
+            "the context mentions along with its description. Do not omit details "
+            "that are present in the context. Do not add information that is not in "
+            "the context. If the context is insufficient to answer, say so briefly."
         )
         user = (
             f"Question:\n{question}\n\n"
             f"Retrieved context:\n{context}\n\n"
-            "Answer using only the retrieved context."
+            "Answer using only the retrieved context. Be complete."
         )
 
         resp = self.client.chat.completions.create(
@@ -308,7 +427,7 @@ class AnswerGenerator:
                 {"role": "user", "content": user},
             ],
             temperature=0.0,
-            max_tokens=300,
+            max_tokens=600,
         )
         content = resp.choices[0].message.content or ""
         return _normalize_ws(content) or self._extractive_answer(question, context)
@@ -397,8 +516,8 @@ def run_pipeline(input_path: Path, output_path: Path, docs_dir: Path) -> None:
     questions = load_questions(input_path)
     corpus = CorpusIndex(
         docs_dir=docs_dir,
-        chunk_lines=DEFAULT_CHUNK_LINES,
-        chunk_overlap=DEFAULT_CHUNK_OVERLAP,
+        target_chunk_tokens=TARGET_CHUNK_TOKENS,
+        max_section_tokens=MAX_SECTION_TOKENS,
     )
     generator = AnswerGenerator(corpus)
 
