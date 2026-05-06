@@ -37,13 +37,18 @@ if str(METRICS_DIR) not in sys.path:
     sys.path.insert(0, str(METRICS_DIR))
 
 # Ray actors do not inherit sys.path mutations from the driver; they only
-# inherit env vars. Push METRICS_DIR onto PYTHONPATH so imports like
-# `from project1_eval import ...` (used by Metrics/rapidfire_integration_example.py)
-# resolve inside the worker processes.
+# inherit env vars. Push ROOT (for rag_helpers.TopKRetriever, used by the
+# hybrid retriever) and METRICS_DIR (for project1_eval imports inside
+# Metrics/rapidfire_integration_example.py) onto PYTHONPATH so they resolve
+# inside worker processes.
 _existing_pythonpath = os.environ.get("PYTHONPATH", "")
 _pythonpath_entries = _existing_pythonpath.split(os.pathsep) if _existing_pythonpath else []
-if str(METRICS_DIR) not in _pythonpath_entries:
-    os.environ["PYTHONPATH"] = os.pathsep.join([str(METRICS_DIR), *_pythonpath_entries])
+for _path in (str(ROOT), str(METRICS_DIR)):
+    if _path not in _pythonpath_entries:
+        _pythonpath_entries.insert(0, _path)
+os.environ["PYTHONPATH"] = os.pathsep.join(_pythonpath_entries)
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 TRITON_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
 
@@ -106,6 +111,22 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=4,
         help="RapidFire run_evals num_actors.",
+    )
+    parser.add_argument(
+        "--cpus-per-actor",
+        type=float,
+        default=2.0,
+        help=(
+            "CPUs reserved per Ray actor. Must satisfy "
+            "num_actors * cpus_per_actor <= total Ray CPUs (8 on Datahub), "
+            "otherwise actors never schedule."
+        ),
+    )
+    parser.add_argument(
+        "--gpus-per-actor",
+        type=float,
+        default=0.0,
+        help="GPUs per actor; default 0 since Datahub instances are CPU-only.",
     )
     parser.add_argument(
         "--batch-size",
@@ -202,6 +223,31 @@ def require_langchain():
     return Document, HuggingFaceEmbeddings
 
 
+def require_retriever_libs():
+    """Resolve LangChain retriever classes used by the experiment grid.
+
+    BM25Retriever lives in langchain_community; EnsembleRetriever is only
+    exposed via langchain_classic in the installed version.
+    """
+    try:
+        from langchain_community.retrievers import BM25Retriever
+        from langchain_community.vectorstores import FAISS
+        from langchain_classic.retrievers import EnsembleRetriever
+    except ImportError as exc:  # pragma: no cover
+        raise SystemExit(
+            "Required LangChain retriever modules are missing "
+            "(BM25Retriever, EnsembleRetriever, FAISS)."
+        ) from exc
+    return BM25Retriever, EnsembleRetriever, FAISS
+
+
+# TopKRetriever lives in a sibling module so that __module__ resolves to a
+# name Ray actors can import. When run_experiments.py is executed as a
+# script, classes defined here would have __module__ == "__main__", which
+# the dill pickler in worker processes cannot locate.
+from rag_helpers import TopKRetriever
+
+
 def maybe_patch_datahub() -> None:
     try:
         from Discussion.rapidfireai_datahub_compat import patch_rapidfireai_for_datahub
@@ -214,49 +260,63 @@ def maybe_patch_datahub() -> None:
         pass
 
 
-EMBEDDING_MODELS: dict[str, str] = {
+DENSE_EMBEDDING_MODELS: dict[str, str] = {
     "minilm": "sentence-transformers/all-MiniLM-L6-v2",
     "bge":    "BAAI/bge-small-en-v1.5",
 }
 
+# The hybrid retriever fuses BM25 with one dense retriever via RRF; we hold the
+# dense side at MiniLM so the hybrid cell is a clean superset of the BM25 and
+# Dense-MiniLM cells (no extra confounding embedding choice).
+HYBRID_DENSE_KEY = "minilm"
+
 RERANKER_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L6-v2"
+
+# Chunking is held constant in the main grid (varied separately in the
+# Clone-Modify ablation). 40 lines / 8 overlap matches the prior "medium"
+# setting, which produced the best baseline in early runs.
+CHUNK_LINES = 40
+CHUNK_OVERLAP = 8
 
 # Final number of chunks the LLM sees. Reranker variants over-retrieve and
 # narrow back to this same final count for a fair comparison.
 FINAL_TOP_K = 5
 RERANKER_PRE_TOP_K = 12
 
+RETRIEVER_KINDS = ("bm25", "dense_minilm", "dense_bge", "hybrid")
+
 
 @dataclass(frozen=True)
 class ExperimentConfig:
-    """One cell in the chunking x embedding x reranker grid."""
+    """One cell in the retriever x reranker grid.
+
+    The main grid varies retrieval strategy and reranking — the two knobs we
+    expect to dominate retrieval and downstream generation metrics. Chunking,
+    final top-k, and prompt are held constant; ablations on those are run
+    separately as Clone-Modify steps on the winning config.
+    """
 
     name: str
-    chunk_lines: int
-    chunk_overlap: int
-    embedding_key: str       # key into EMBEDDING_MODELS
+    retriever_kind: str   # one of RETRIEVER_KINDS
     use_reranker: bool
 
 
-# 2 chunk sizes x 2 embedding models x 2 reranker on/off = 8 configs.
-# Matches the PDF tip: "RFGridSearch over chunking sizes, embedding models,
-# and rerankers". search_type is held at "similarity"; FINAL_TOP_K=5 across
-# the board so each config sends the same chunk count to the generator.
+# 4 retrievers x 2 reranker on/off = 8 configs, matching the PDF requirement
+# of "at least 8 meaningfully distinct configs". The retriever axis spans
+# sparse (BM25), two dense embedding models (MiniLM, BGE), and a sparse+dense
+# hybrid via RRF — covering the families the PDF explicitly calls out.
 def _build_experiment_configs() -> list[ExperimentConfig]:
     configs: list[ExperimentConfig] = []
-    for chunk_lines, chunk_overlap, chunk_tag in [(20, 4, "small"), (40, 8, "medium")]:
-        for emb_key in EMBEDDING_MODELS:
-            for use_reranker in (False, True):
-                rerank_tag = "rerank" if use_reranker else "norerank"
-                configs.append(
-                    ExperimentConfig(
-                        name=f"{chunk_tag}-{emb_key}-{rerank_tag}",
-                        chunk_lines=chunk_lines,
-                        chunk_overlap=chunk_overlap,
-                        embedding_key=emb_key,
-                        use_reranker=use_reranker,
-                    )
+    for kind in RETRIEVER_KINDS:
+        for use_reranker in (False, True):
+            rerank_tag = "rerank" if use_reranker else "norerank"
+            configs.append(
+                ExperimentConfig(
+                    name=f"{kind}-{rerank_tag}",
+                    retriever_kind=kind,
+                    use_reranker=use_reranker,
                 )
+            )
     return configs
 
 
@@ -392,16 +452,75 @@ def postprocess_batch(batch: dict[str, list]) -> dict[str, list]:
     return batch
 
 
+def _build_dense_retriever(
+    documents: list[Any],
+    embedding_model: str,
+    k: int,
+) -> Any:
+    _, HuggingFaceEmbeddings = require_langchain()
+    _, _, FAISS = require_retriever_libs()
+    embedding = HuggingFaceEmbeddings(
+        model_name=embedding_model,
+        model_kwargs={"device": "cpu"},
+        encode_kwargs={"normalize_embeddings": True, "batch_size": 32},
+    )
+    vector_store = FAISS.from_documents(documents, embedding)
+    return vector_store.as_retriever(search_type="similarity", search_kwargs={"k": k})
+
+
+def build_retriever(
+    documents: list[Any],
+    retriever_kind: str,
+    k: int,
+) -> Any:
+    """Construct a LangChain BaseRetriever for the requested family.
+
+    All retrievers operate on the same chunked documents so the only knob
+    actually varying across the main grid is retrieval strategy.
+    """
+    BM25Retriever, EnsembleRetriever, _ = require_retriever_libs()
+
+    if retriever_kind == "bm25":
+        return BM25Retriever.from_documents(documents, k=k)
+
+    if retriever_kind == "dense_minilm":
+        return _build_dense_retriever(documents, DENSE_EMBEDDING_MODELS["minilm"], k)
+
+    if retriever_kind == "dense_bge":
+        return _build_dense_retriever(documents, DENSE_EMBEDDING_MODELS["bge"], k)
+
+    if retriever_kind == "hybrid":
+        bm25 = BM25Retriever.from_documents(documents, k=k)
+        dense = _build_dense_retriever(
+            documents, DENSE_EMBEDDING_MODELS[HYBRID_DENSE_KEY], k
+        )
+        # Equal-weight RRF over BM25 and dense top-k each. The merged list
+        # can exceed k unique docs, so we cap to k for parity with the
+        # non-hybrid cells in the same grid.
+        ensemble = EnsembleRetriever(retrievers=[bm25, dense], weights=[0.5, 0.5])
+        return TopKRetriever(base_retriever=ensemble, top_k=k)
+
+    raise ValueError(f"Unknown retriever_kind: {retriever_kind!r}")
+
+
 def build_rag_spec(
     docs_dir: Path,
     spec: ExperimentConfig,
     RFLangChainRagSpec: Any,
 ) -> Any:
-    _, HuggingFaceEmbeddings = require_langchain()
+    # Chunking is held constant for the main grid; load once per config so the
+    # retriever owns its own document copy (Ray ships pickled retrievers to
+    # actors, so we cannot share document objects across configs anyway).
+    documents = RSTChunkLoader(
+        docs_dir=docs_dir,
+        chunk_lines=CHUNK_LINES,
+        chunk_overlap=CHUNK_OVERLAP,
+    ).load()
+
+    pre_k = RERANKER_PRE_TOP_K if spec.use_reranker else FINAL_TOP_K
+    retriever = build_retriever(documents, spec.retriever_kind, k=pre_k)
 
     if spec.use_reranker:
-        # Over-retrieve, then let the cross-encoder pick the final FINAL_TOP_K.
-        search_cfg = {"type": "similarity", "k": RERANKER_PRE_TOP_K}
         reranker_cfg = {
             "class": require_reranker_class(),
             "model_name": RERANKER_MODEL_NAME,
@@ -409,24 +528,13 @@ def build_rag_spec(
             "top_n": FINAL_TOP_K,
         }
     else:
-        search_cfg = {"type": "similarity", "k": FINAL_TOP_K}
         reranker_cfg = None
 
+    # When retriever= is provided, RFLangChainRagSpec uses it directly and
+    # ignores vector_store_cfg / search_cfg / embedding_cfg. See
+    # rapidfireai/evals/rag/rag_pipeline.py.
     return RFLangChainRagSpec(
-        document_loader=RSTChunkLoader(
-            docs_dir=docs_dir,
-            chunk_lines=spec.chunk_lines,
-            chunk_overlap=spec.chunk_overlap,
-        ),
-        text_splitter=None,
-        embedding_cfg={
-            "class": HuggingFaceEmbeddings,
-            "model_name": EMBEDDING_MODELS[spec.embedding_key],
-            "model_kwargs": {"device": "cpu"},
-            "encode_kwargs": {"normalize_embeddings": True, "batch_size": 32},
-        },
-        vector_store_cfg={"type": "faiss"},
-        search_cfg=search_cfg,
+        retriever=retriever,
         reranker_cfg=reranker_cfg,
         document_template=render_doc,
     )
@@ -566,14 +674,17 @@ def main() -> int:
     print(f"Generator model: {args.generator_model}")
     print(f"Judge model: {args.judge_model}")
     print(f"Prepared {len(configs)} RapidFire configs (RFGridSearch).")
+    print(
+        f"  Held-constant: chunk_lines={CHUNK_LINES}, overlap={CHUNK_OVERLAP}, "
+        f"final_k={FINAL_TOP_K}"
+    )
     for spec in EXPERIMENT_CONFIGS:
-        embedding = EMBEDDING_MODELS[spec.embedding_key]
-        rerank_label = f"on(top_n={FINAL_TOP_K},pre_k={RERANKER_PRE_TOP_K})" if spec.use_reranker else "off"
-        print(
-            f"  {spec.name}: chunk_lines={spec.chunk_lines}, "
-            f"overlap={spec.chunk_overlap}, embedding={embedding}, "
-            f"reranker={rerank_label}, final_k={FINAL_TOP_K}"
+        rerank_label = (
+            f"on(top_n={FINAL_TOP_K},pre_k={RERANKER_PRE_TOP_K})"
+            if spec.use_reranker
+            else "off"
         )
+        print(f"  {spec.name}: retriever={spec.retriever_kind}, reranker={rerank_label}")
 
     experiment = create_experiment(
         name=args.experiment_name,
@@ -585,6 +696,8 @@ def main() -> int:
         dataset=dataset,
         num_shards=args.num_shards,
         num_actors=args.num_actors,
+        cpus_per_actor=args.cpus_per_actor,
+        gpus_per_actor=args.gpus_per_actor,
         seed=42,
     )
 
