@@ -248,6 +248,10 @@ def require_retriever_libs():
 # make_preprocess_fn has the same constraint, so it lives next to it.
 from rag_helpers import TopKRetriever, make_preprocess_fn, render_doc
 
+# Reuse main.py's section-aware RST chunker so the experiment grid and the
+# deterministic main pipeline see identical chunk boundaries.
+from main import build_rst_chunks
+
 
 def maybe_patch_datahub() -> None:
     try:
@@ -274,10 +278,13 @@ HYBRID_DENSE_KEY = "minilm"
 RERANKER_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L6-v2"
 
 # Chunking is held constant in the main grid (varied separately in the
-# Clone-Modify ablation). 40 lines / 8 overlap matches the prior "medium"
-# setting, which produced the best baseline in early runs.
-CHUNK_LINES = 40
-CHUNK_OVERLAP = 8
+# Clone-Modify ablation). We reuse main.py's section-aware RST chunker:
+# short sections (<= MAX_SECTION_TOKENS) stay whole so each topical unit
+# travels together; longer sections are paragraph-packed into chunks of
+# ~TARGET_CHUNK_TOKENS. Per-chunk metadata still records (file, start_line,
+# end_line) so retrieved spans map directly to the project scoring format.
+TARGET_CHUNK_TOKENS = 300
+MAX_SECTION_TOKENS = 700
 
 # Final number of chunks the LLM sees. Reranker variants over-retrieve and
 # narrow back to this same final count for a fair comparison.
@@ -327,42 +334,43 @@ EXPERIMENT_CONFIGS: list[ExperimentConfig] = _build_experiment_configs()
 class RSTChunkLoader:
     """LangChain-compatible loader that emits pre-chunked RST documents.
 
-    We chunk by line ranges instead of characters so the retrieved metadata maps
-    cleanly to the project scoring format: {"file": ..., "lines": [start, end]}.
+    Delegates chunking to main.build_rst_chunks so the experiment grid sees
+    the exact same section/paragraph boundaries as the deterministic main.py
+    pipeline. The resulting Documents carry (file, start_line, end_line)
+    metadata, matching the project scoring format
+    {"file": ..., "lines": [start, end]}.
     """
 
-    def __init__(self, docs_dir: str | Path, chunk_lines: int, chunk_overlap: int):
+    def __init__(
+        self,
+        docs_dir: str | Path,
+        target_chunk_tokens: int = TARGET_CHUNK_TOKENS,
+        max_section_tokens: int = MAX_SECTION_TOKENS,
+    ):
         self.docs_dir = Path(docs_dir)
-        self.chunk_lines = chunk_lines
-        self.chunk_overlap = chunk_overlap
+        self.target_chunk_tokens = target_chunk_tokens
+        self.max_section_tokens = max_section_tokens
 
     def load(self) -> list:
         Document, _ = require_langchain()
-        docs = []
-        step = max(1, self.chunk_lines - self.chunk_overlap)
-        for path in sorted(self.docs_dir.glob("*.rst")):
-            lines = path.read_text(encoding="utf-8").splitlines()
-            start = 0
-            while start < len(lines):
-                end = min(len(lines), start + self.chunk_lines)
-                chunk_lines = lines[start:end]
-                text = "\n".join(chunk_lines).strip()
-                if text:
-                    docs.append(
-                        Document(
-                            page_content=text,
-                            metadata={
-                                "file": path.name,
-                                "start_line": start + 1,
-                                "end_line": end,
-                                "source": str(path),
-                            },
-                        )
-                    )
-                if end == len(lines):
-                    break
-                start += step
-        return docs
+        chunks = build_rst_chunks(
+            self.docs_dir,
+            target_chunk_tokens=self.target_chunk_tokens,
+            max_section_tokens=self.max_section_tokens,
+        )
+        return [
+            Document(
+                page_content=chunk.text,
+                metadata={
+                    "file": chunk.file,
+                    "start_line": chunk.start_line,
+                    "end_line": chunk.end_line,
+                    "source": str(self.docs_dir / chunk.file),
+                    "heading": chunk.heading,
+                },
+            )
+            for chunk in chunks
+        ]
 
 
 def load_eval_dataset(validation_path: Path) -> list[dict[str, Any]]:
@@ -458,8 +466,8 @@ def build_rag_spec(
     # actors, so we cannot share document objects across configs anyway).
     documents = RSTChunkLoader(
         docs_dir=docs_dir,
-        chunk_lines=CHUNK_LINES,
-        chunk_overlap=CHUNK_OVERLAP,
+        target_chunk_tokens=TARGET_CHUNK_TOKENS,
+        max_section_tokens=MAX_SECTION_TOKENS,
     ).load()
 
     pre_k = RERANKER_PRE_TOP_K if spec.use_reranker else FINAL_TOP_K
@@ -659,8 +667,8 @@ def main() -> int:
     print(f"Judge model: {args.judge_model}")
     print(f"Prepared {len(configs)} RapidFire configs (RFGridSearch).")
     print(
-        f"  Held-constant: chunk_lines={CHUNK_LINES}, overlap={CHUNK_OVERLAP}, "
-        f"final_k={FINAL_TOP_K}"
+        f"  Held-constant: target_chunk_tokens={TARGET_CHUNK_TOKENS}, "
+        f"max_section_tokens={MAX_SECTION_TOKENS}, final_k={FINAL_TOP_K}"
     )
     for spec in EXPERIMENT_CONFIGS:
         rerank_label = (

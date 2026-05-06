@@ -154,6 +154,176 @@ class Chunk:
         return {"file": self.file, "lines": [self.start_line, self.end_line]}
 
 
+def _token_count_with(text: str, encoding) -> int:
+    if encoding is not None:
+        return len(encoding.encode(text))
+    return max(1, int(len(text.split()) / 0.75))
+
+
+def _extract_sections(lines: List[str], filename: str) -> List[dict]:
+    """Split an RST file into [heading + body] sections.
+
+    A section runs from a heading line to the line before the next heading
+    (any level — we treat all headings as section boundaries for chunking).
+    Content before the first heading is its own section keyed by filename.
+    """
+    n = len(lines)
+    heading_idxs: List[tuple[int, str]] = []
+    i = 0
+    while i < n - 1:
+        text_line = lines[i]
+        under_line = lines[i + 1]
+        # Headings sit at column 0; skip indented lines so `...` and other
+        # underline-shaped characters inside code blocks don't count.
+        if (
+            text_line
+            and not text_line[:1].isspace()
+            and text_line.strip()
+            and not under_line[:1].isspace()
+            and _is_rst_underline(under_line)
+        ):
+            heading_idxs.append((i, text_line.strip()))
+            i += 2
+        else:
+            i += 1
+
+    sections: List[dict] = []
+    if not heading_idxs:
+        sections.append({"heading": filename, "start_line": 1, "end_line": n, "lines": lines})
+        return sections
+
+    first = heading_idxs[0][0]
+    if first > 0 and any(line.strip() for line in lines[:first]):
+        sections.append({
+            "heading": filename,
+            "start_line": 1,
+            "end_line": first,
+            "lines": lines[:first],
+        })
+
+    for j, (idx, text) in enumerate(heading_idxs):
+        end = heading_idxs[j + 1][0] if j + 1 < len(heading_idxs) else n
+        sections.append({
+            "heading": text,
+            "start_line": idx + 1,
+            "end_line": end,
+            "lines": lines[idx:end],
+        })
+    return sections
+
+
+def _chunk_section(
+    section: dict,
+    filename: str,
+    target_chunk_tokens: int,
+    max_section_tokens: int,
+    encoding,
+) -> List[Chunk]:
+    text = "\n".join(section["lines"]).strip()
+    if not text:
+        return []
+    if _token_count_with(text, encoding) <= max_section_tokens:
+        return [Chunk(
+            file=filename,
+            start_line=section["start_line"],
+            end_line=section["end_line"],
+            text=text,
+            heading=section["heading"],
+        )]
+    return _split_section_by_paragraph(section, filename, target_chunk_tokens, encoding)
+
+
+def _split_section_by_paragraph(
+    section: dict,
+    filename: str,
+    target_chunk_tokens: int,
+    encoding,
+) -> List[Chunk]:
+    """Greedy-pack paragraphs into chunks of ~target_chunk_tokens.
+
+    Paragraphs are blank-line separated. Each chunk records the precise
+    line span it covers in the original file so that source citations
+    remain accurate.
+    """
+    lines = section["lines"]
+    base = section["start_line"]  # 1-indexed line of lines[0]
+    heading = section["heading"]
+
+    paragraphs: List[tuple[int, int]] = []  # (start, end) indices into `lines`, end exclusive
+    i = 0
+    while i < len(lines):
+        while i < len(lines) and not lines[i].strip():
+            i += 1
+        ps = i
+        while i < len(lines) and lines[i].strip():
+            i += 1
+        if ps < i:
+            paragraphs.append((ps, i))
+
+    chunks: List[Chunk] = []
+    cur_start: int | None = None
+    cur_end: int = 0
+    cur_pieces: List[str] = []
+    cur_tokens = 0
+
+    def flush() -> None:
+        nonlocal cur_start, cur_end, cur_pieces, cur_tokens
+        if cur_start is None or not cur_pieces:
+            cur_start, cur_end, cur_pieces, cur_tokens = None, 0, [], 0
+            return
+        chunks.append(Chunk(
+            file=filename,
+            start_line=base + cur_start,
+            end_line=base + cur_end - 1,
+            text="\n\n".join(cur_pieces).strip(),
+            heading=heading,
+        ))
+        cur_start, cur_end, cur_pieces, cur_tokens = None, 0, [], 0
+
+    for ps, pe in paragraphs:
+        para = "\n".join(lines[ps:pe])
+        ptokens = _token_count_with(para, encoding)
+        if cur_pieces and cur_tokens + ptokens > target_chunk_tokens:
+            flush()
+        if cur_start is None:
+            cur_start = ps
+        cur_end = pe
+        cur_pieces.append(para)
+        cur_tokens += ptokens
+        if cur_tokens >= target_chunk_tokens:
+            flush()
+    flush()
+    return chunks
+
+
+def build_rst_chunks(
+    docs_dir: Path,
+    target_chunk_tokens: int = TARGET_CHUNK_TOKENS,
+    max_section_tokens: int = MAX_SECTION_TOKENS,
+) -> List[Chunk]:
+    """Section-aware RST chunker shared by main.py and run_experiments.py.
+
+    Short sections (<= max_section_tokens) stay whole; long sections are
+    paragraph-packed into ~target_chunk_tokens-sized chunks. Each Chunk
+    carries the precise (file, start_line, end_line) span of the source.
+    """
+    encoding = tiktoken.get_encoding("cl100k_base") if tiktoken else None
+    chunks: List[Chunk] = []
+    for path in sorted(Path(docs_dir).glob("*.rst")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for section in _extract_sections(lines, path.name):
+            chunks.extend(
+                _chunk_section(
+                    section,
+                    path.name,
+                    target_chunk_tokens,
+                    max_section_tokens,
+                    encoding,
+                )
+            )
+    return chunks
+
+
 class CorpusIndex:
     def __init__(
         self,
@@ -177,134 +347,11 @@ class CorpusIndex:
         self._reranker = CrossEncoder(RERANKER_MODEL, device="cpu")
 
     def _build_chunks(self) -> List[Chunk]:
-        chunks: List[Chunk] = []
-        for path in sorted(self.docs_dir.glob("*.rst")):
-            lines = path.read_text(encoding="utf-8").splitlines()
-            for section in self._extract_sections(lines, path.name):
-                chunks.extend(self._chunk_section(section, path.name))
-        return chunks
-
-    def _extract_sections(self, lines: List[str], filename: str) -> List[dict]:
-        """Split an RST file into [heading + body] sections.
-
-        A section runs from a heading line to the line before the next heading
-        (any level — we treat all headings as section boundaries for chunking).
-        Content before the first heading is its own section keyed by filename.
-        """
-        n = len(lines)
-        heading_idxs: List[tuple[int, str]] = []
-        i = 0
-        while i < n - 1:
-            text_line = lines[i]
-            under_line = lines[i + 1]
-            # Headings sit at column 0; skip indented lines so `...` and other
-            # underline-shaped characters inside code blocks don't count.
-            if (
-                text_line
-                and not text_line[:1].isspace()
-                and text_line.strip()
-                and not under_line[:1].isspace()
-                and _is_rst_underline(under_line)
-            ):
-                heading_idxs.append((i, text_line.strip()))
-                i += 2
-            else:
-                i += 1
-
-        sections: List[dict] = []
-        if not heading_idxs:
-            sections.append({"heading": filename, "start_line": 1, "end_line": n, "lines": lines})
-            return sections
-
-        first = heading_idxs[0][0]
-        if first > 0 and any(line.strip() for line in lines[:first]):
-            sections.append({
-                "heading": filename,
-                "start_line": 1,
-                "end_line": first,
-                "lines": lines[:first],
-            })
-
-        for j, (idx, text) in enumerate(heading_idxs):
-            end = heading_idxs[j + 1][0] if j + 1 < len(heading_idxs) else n
-            sections.append({
-                "heading": text,
-                "start_line": idx + 1,
-                "end_line": end,
-                "lines": lines[idx:end],
-            })
-        return sections
-
-    def _chunk_section(self, section: dict, filename: str) -> List[Chunk]:
-        text = "\n".join(section["lines"]).strip()
-        if not text:
-            return []
-        if self.token_count(text) <= self.max_section_tokens:
-            return [Chunk(
-                file=filename,
-                start_line=section["start_line"],
-                end_line=section["end_line"],
-                text=text,
-                heading=section["heading"],
-            )]
-        return self._split_section_by_paragraph(section, filename)
-
-    def _split_section_by_paragraph(self, section: dict, filename: str) -> List[Chunk]:
-        """Greedy-pack paragraphs into chunks of ~target_chunk_tokens.
-
-        Paragraphs are blank-line separated. Each chunk records the precise
-        line span it covers in the original file so that source citations
-        remain accurate.
-        """
-        lines = section["lines"]
-        base = section["start_line"]  # 1-indexed line of lines[0]
-        heading = section["heading"]
-
-        paragraphs: List[tuple[int, int]] = []  # (start, end) indices into `lines`, end exclusive
-        i = 0
-        while i < len(lines):
-            while i < len(lines) and not lines[i].strip():
-                i += 1
-            ps = i
-            while i < len(lines) and lines[i].strip():
-                i += 1
-            if ps < i:
-                paragraphs.append((ps, i))
-
-        chunks: List[Chunk] = []
-        cur_start: int | None = None
-        cur_end: int = 0
-        cur_pieces: List[str] = []
-        cur_tokens = 0
-
-        def flush() -> None:
-            nonlocal cur_start, cur_end, cur_pieces, cur_tokens
-            if cur_start is None or not cur_pieces:
-                cur_start, cur_end, cur_pieces, cur_tokens = None, 0, [], 0
-                return
-            chunks.append(Chunk(
-                file=filename,
-                start_line=base + cur_start,
-                end_line=base + cur_end - 1,
-                text="\n\n".join(cur_pieces).strip(),
-                heading=heading,
-            ))
-            cur_start, cur_end, cur_pieces, cur_tokens = None, 0, [], 0
-
-        for ps, pe in paragraphs:
-            para = "\n".join(lines[ps:pe])
-            ptokens = self.token_count(para)
-            if cur_pieces and cur_tokens + ptokens > self.target_chunk_tokens:
-                flush()
-            if cur_start is None:
-                cur_start = ps
-            cur_end = pe
-            cur_pieces.append(para)
-            cur_tokens += ptokens
-            if cur_tokens >= self.target_chunk_tokens:
-                flush()
-        flush()
-        return chunks
+        return build_rst_chunks(
+            self.docs_dir,
+            target_chunk_tokens=self.target_chunk_tokens,
+            max_section_tokens=self.max_section_tokens,
+        )
 
     def _chunk_retrieval_text(self, chunk: Chunk) -> str:
         return f"{chunk.file} {chunk.heading}\n{chunk.text}"
