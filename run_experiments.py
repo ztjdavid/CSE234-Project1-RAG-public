@@ -244,8 +244,9 @@ def require_retriever_libs():
 # TopKRetriever lives in a sibling module so that __module__ resolves to a
 # name Ray actors can import. When run_experiments.py is executed as a
 # script, classes defined here would have __module__ == "__main__", which
-# the dill pickler in worker processes cannot locate.
-from rag_helpers import TopKRetriever
+# the dill pickler in worker processes cannot locate. The closure returned by
+# make_preprocess_fn has the same constraint, so it lives next to it.
+from rag_helpers import TopKRetriever, make_preprocess_fn, render_doc
 
 
 def maybe_patch_datahub() -> None:
@@ -364,13 +365,6 @@ class RSTChunkLoader:
         return docs
 
 
-def render_doc(doc: Any) -> str:
-    return (
-        f"[Source: {doc.metadata['file']}:{doc.metadata['start_line']}-"
-        f"{doc.metadata['end_line']}]\n{doc.page_content}"
-    )
-
-
 def load_eval_dataset(validation_path: Path) -> list[dict[str, Any]]:
     raw = json.loads(validation_path.read_text(encoding="utf-8"))
     dataset = []
@@ -388,64 +382,6 @@ def load_eval_dataset(validation_path: Path) -> list[dict[str, Any]]:
             }
         )
     return dataset
-
-
-def normalize_batch(batch: Any) -> dict[str, list]:
-    """RapidFire may provide either a dict-of-lists or a list of row dicts."""
-    if isinstance(batch, dict):
-        return batch
-    if isinstance(batch, list):
-        keys = sorted({key for row in batch for key in row})
-        return {key: [row.get(key) for row in batch] for key in keys}
-    if hasattr(batch, "to_dict"):
-        return batch.to_dict()
-    raise TypeError(f"Unsupported batch type: {type(batch)!r}")
-
-
-def preprocess_batch(batch: dict[str, list], rag: Any, prompt_manager: Any) -> dict[str, list]:
-    batch = normalize_batch(batch)
-    all_docs = rag.get_context(batch_queries=batch["query"], serialize=False)
-    serialized_context = rag.serialize_documents(all_docs)
-    retrieved_spans = [
-        [
-            (
-                str(doc.metadata["file"]),
-                int(doc.metadata["start_line"]),
-                int(doc.metadata["end_line"]),
-            )
-            for doc in docs
-        ]
-        for docs in all_docs
-    ]
-
-    prompts = [
-        [
-            {
-                "role": "system",
-                "content": (
-                    "You answer questions about RapidFire AI documentation. "
-                    "Use only the provided context. If the context is not enough, "
-                    "say so briefly rather than guessing."
-                ),
-            },
-            {
-                "role": "user",
-                "content": (
-                    f"Question:\n{question}\n\n"
-                    f"Retrieved context:\n{context}\n\n"
-                    "Answer using only the retrieved context."
-                ),
-            },
-        ]
-        for question, context in zip(batch["query"], serialized_context)
-    ]
-
-    return {
-        "prompts": prompts,
-        "serialized_context": serialized_context,
-        "retrieved_spans": retrieved_spans,
-        **batch,
-    }
 
 
 def postprocess_batch(batch: dict[str, list]) -> dict[str, list]:
@@ -507,7 +443,16 @@ def build_rag_spec(
     docs_dir: Path,
     spec: ExperimentConfig,
     RFLangChainRagSpec: Any,
-) -> Any:
+) -> tuple[Any, Any, dict[str, Any] | None]:
+    """Build the rag spec plus the standalone retriever / reranker_cfg.
+
+    The retriever and reranker_cfg are returned alongside the wrapped
+    RFLangChainRagSpec because preprocess_fn now invokes them directly,
+    bypassing rag.get_context(). See rag_helpers.make_preprocess_fn for the
+    rationale (rapidfireai 0.15.2's get_hash() ignores self.retriever and
+    causes context-cache collisions across configs that vary only by
+    retriever).
+    """
     # Chunking is held constant for the main grid; load once per config so the
     # retriever owns its own document copy (Ray ships pickled retrievers to
     # actors, so we cannot share document objects across configs anyway).
@@ -530,14 +475,15 @@ def build_rag_spec(
     else:
         reranker_cfg = None
 
-    # When retriever= is provided, RFLangChainRagSpec uses it directly and
-    # ignores vector_store_cfg / search_cfg / embedding_cfg. See
-    # rapidfireai/evals/rag/rag_pipeline.py.
-    return RFLangChainRagSpec(
+    # The rag spec is still constructed and threaded into RFOpenAIAPIModelConfig
+    # to keep RapidFire's controller wiring happy, but its retriever / reranker
+    # are not what actually runs at retrieval time — see make_preprocess_fn.
+    rag = RFLangChainRagSpec(
         retriever=retriever,
         reranker_cfg=reranker_cfg,
         document_template=render_doc,
     )
+    return rag, retriever, reranker_cfg
 
 
 def build_eval_configs(
@@ -554,11 +500,27 @@ def build_eval_configs(
         )
 
     base_configs: list[dict[str, Any]] = []
+    rag_hash_log: list[tuple[str, str]] = []
     for spec in EXPERIMENT_CONFIGS:
-        rag = build_rag_spec(
+        rag, retriever, reranker_cfg = build_rag_spec(
             docs_dir=Path(args.docs_dir),
             spec=spec,
             RFLangChainRagSpec=RFLangChainRagSpec,
+        )
+        # Diagnostic: log get_hash() plus the per-config retriever type so we
+        # can verify (a) the upstream rapidfireai bug — get_hash() ignores
+        # self.retriever and yields one hash for all 8 configs — is still
+        # present, and (b) we are working around it by using a per-config
+        # preprocess_fn. experiment_name is injected later by the controller,
+        # so get_hash() here uses "unknown" — that does not affect collision
+        # detection: if 8 hashes match before injection, they still match
+        # after.
+        rag_hash = rag.get_hash()
+        rag_hash_log.append((spec.name, rag_hash))
+        print(
+            f"[diag] {spec.name}: hash={rag_hash[:12]} "
+            f"retriever={type(retriever).__name__} "
+            f"reranker_cfg={'on' if reranker_cfg else 'off'}"
         )
         openai_cfg = RFOpenAIAPIModelConfig(
             client_config={
@@ -577,11 +539,20 @@ def build_eval_configs(
             prompt_manager=None,
         )
 
+        # Per-config preprocess_fn closes over THIS config's retriever +
+        # reranker_cfg, so the controller's hash-based context dedup cannot
+        # silently drop the retriever. See rag_helpers.make_preprocess_fn.
+        preprocess_fn = make_preprocess_fn(
+            retriever=retriever,
+            reranker_cfg=reranker_cfg,
+            document_template=render_doc,
+        )
+
         base_configs.append(
             {
                 "pipeline": openai_cfg,
                 "batch_size": args.batch_size,
-                "preprocess_fn": preprocess_batch,
+                "preprocess_fn": preprocess_fn,
                 "postprocess_fn": postprocess_batch,
                 "compute_metrics_fn": sample_compute_metrics_fn,
                 "accumulate_metrics_fn": sample_accumulate_metrics_fn,
@@ -592,6 +563,19 @@ def build_eval_configs(
                 },
             }
         )
+
+    # Diagnostic summary: hashes still collide (we did not patch
+    # rapidfireai itself), but the per-config preprocess_fn now invokes its
+    # own retriever directly, so controller cache dedup no longer silently
+    # forces every run to share one retriever's output.
+    unique_hashes = {h for _, h in rag_hash_log}
+    print(
+        f"[diag] {len(rag_hash_log)} rag specs produced "
+        f"{len(unique_hashes)} unique hash(es) — preprocess_fn bypass active."
+    )
+    if len(unique_hashes) > 1:
+        for name, h in rag_hash_log:
+            print(f"[diag]   {name} -> {h[:12]}")
 
     # Run the configs through RFGridSearch so RapidFire can later expand any
     # nested List(...) hyperparameters and so the run_evals path matches the
