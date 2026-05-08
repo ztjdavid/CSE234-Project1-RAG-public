@@ -47,8 +47,8 @@ MAX_SECTION_TOKENS = 700
 TRITON_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
 DEFAULT_MODEL = "api-gpt-oss-120b"
 FIRST_STAGE_TOP_K = 30
-TOP_K_RETRIEVAL = 8
-TOP_K_SOURCES = 5
+TOP_K_RETRIEVAL = 5
+TOP_K_SOURCES = 1
 RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 # PDF section 2: per-query LLM input budget is 2000 tokens INCLUDING system
 # prompt, question, and retrieved context. Reserve covers system prompt (~30

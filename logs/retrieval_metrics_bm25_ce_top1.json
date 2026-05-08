@@ -1,0 +1,334 @@
+{
+  "meta": {
+    "k": 5,
+    "n_questions": 45,
+    "n_missing_from_output": 0,
+    "n_extra_in_output": 0,
+    "n_malformed_sources": 0,
+    "output_file": "logs/validation_output_bm25_ce_top1.json",
+    "validation_file": "validation-set-golden-qa-pairs.json"
+  },
+  "summary": {
+    "F1@5": 0.7792592592592593,
+    "Precision@5": 0.8222222222222222,
+    "Recall@5": 0.7611111111111111,
+    "Retrieval Score": 0.7875308641975308
+  },
+  "per_question": [
+    {
+      "question_id": 1,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 2,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 3,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 4,
+      "F1@5": 0.0,
+      "Precision@5": 0.0,
+      "Recall@5": 0.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 5,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 6,
+      "F1@5": 0.0,
+      "Precision@5": 0.0,
+      "Recall@5": 0.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 7,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 8,
+      "F1@5": 0.6666666666666666,
+      "Precision@5": 1.0,
+      "Recall@5": 0.5,
+      "status": "ok"
+    },
+    {
+      "question_id": 9,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 10,
+      "F1@5": 0.0,
+      "Precision@5": 0.0,
+      "Recall@5": 0.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 11,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 12,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 13,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 14,
+      "F1@5": 0.0,
+      "Precision@5": 0.0,
+      "Recall@5": 0.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 15,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 16,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 17,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 18,
+      "F1@5": 0.0,
+      "Precision@5": 0.0,
+      "Recall@5": 0.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 19,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 20,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 21,
+      "F1@5": 0.0,
+      "Precision@5": 0.0,
+      "Recall@5": 0.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 22,
+      "F1@5": 0.6666666666666666,
+      "Precision@5": 1.0,
+      "Recall@5": 0.5,
+      "status": "ok"
+    },
+    {
+      "question_id": 23,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 24,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 25,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 26,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 27,
+      "F1@5": 0.0,
+      "Precision@5": 0.0,
+      "Recall@5": 0.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 28,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 29,
+      "F1@5": 0.6666666666666666,
+      "Precision@5": 1.0,
+      "Recall@5": 0.5,
+      "status": "ok"
+    },
+    {
+      "question_id": 30,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 31,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 32,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 33,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 34,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 35,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 36,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 37,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 38,
+      "F1@5": 0.4,
+      "Precision@5": 1.0,
+      "Recall@5": 0.25,
+      "status": "ok"
+    },
+    {
+      "question_id": 39,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 40,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 41,
+      "F1@5": 0.6666666666666666,
+      "Precision@5": 1.0,
+      "Recall@5": 0.5,
+      "status": "ok"
+    },
+    {
+      "question_id": 42,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 43,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 44,
+      "F1@5": 1.0,
+      "Precision@5": 1.0,
+      "Recall@5": 1.0,
+      "status": "ok"
+    },
+    {
+      "question_id": 45,
+      "F1@5": 0.0,
+      "Precision@5": 0.0,
+      "Recall@5": 0.0,
+      "status": "ok"
+    }
+  ]
+}

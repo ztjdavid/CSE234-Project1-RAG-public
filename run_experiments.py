@@ -292,10 +292,12 @@ RERANKER_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L6-v2"
 TARGET_CHUNK_TOKENS = 300
 MAX_SECTION_TOKENS = 700
 
-# Final number of chunks the generic RapidFire grid passes through its own
-# reranker. The BM25+reranker parity config bypasses this path and uses
+# Final number of chunks non-reranker configs retrieve. Reranker configs
+# over-retrieve and then keep only RERANKER_TOP_N chunks for this ablation.
+# The BM25+reranker parity config bypasses the generic path and uses
 # main.py's TOP_K_RETRIEVAL/TOP_K_SOURCES inside its preprocess_fn.
 FINAL_TOP_K = 5
+RERANKER_TOP_N = 1
 RERANKER_PRE_TOP_K = 30
 
 RETRIEVER_KINDS = ("bm25", "dense_minilm", "dense_bge", "hybrid")
@@ -489,7 +491,7 @@ def build_rag_spec(
             "class": require_reranker_class(),
             "model_name": RERANKER_MODEL_NAME,
             "model_kwargs": {"device": "cpu"},
-            "top_n": FINAL_TOP_K,
+            "top_n": RERANKER_TOP_N,
         }
     else:
         reranker_cfg = None
@@ -689,7 +691,7 @@ def main() -> int:
     )
     for spec in EXPERIMENT_CONFIGS:
         rerank_label = (
-            f"on(top_n={FINAL_TOP_K},pre_k={RERANKER_PRE_TOP_K})"
+            f"on(top_n={RERANKER_TOP_N},pre_k={RERANKER_PRE_TOP_K})"
             if spec.use_reranker
             else "off"
         )

@@ -1,0 +1,632 @@
+[
+  {
+    "question_id": 1,
+    "answer": "RapidFire AI currently supports two knob‑set generators for building multi‑config specifications: 1. **`List()`** – Generates a discrete set of knob values. You supply a list of values (all of the same Python data type) and the generator returns that list for use in config groups. 2. **`Range()`** – Generates values by sampling from a continuous interval. You specify a `start` and `end` bound (int or float) and a `dtype` (`\"int\"` or `\"float\"`), and the generator produces uniformly‑sampled values within that range.",
+    "retrieved_context": "[Source: configs.rst:16-54]\nKnob Set Generators\n-------\n\nTo create a multi-config specification, you need two things: **knob set generators** for \nknob values and **config group generators** that take a config with set-valued knobs \nto generate groups of full configs.\n\nWe currently support two common knob set generators: :func:`List()` for a discrete \nset of values and :func:`Range()` for sampling from a continuous value interval.\n\n\n.. py:function:: List(values: List[Any])\n\n\t:param values: List of discrete values for a knob; all values must be the same python data type.\n\t:type values: List[Any]\n\n\n.. py:function:: Range(start: int | float, end: int | float, dtype: str = \"int\" | \"float\")\n\n\t:param start: Lower bound of range interval.\n\t:type start: int | float\n\n\t:param end: Upper bound of range interval.\n\t:type end: int | float\n\n\t:param dtype: Data type of value to be sampled, either :code:`\"int\"` or :code:`\"float\"`.\n\t:type dtype: str\n\n\n**Notes:**\n\nAs of this writing, :func:`Range()` performs uniform sampling within the given interval. \nWe plan to continue expanding this API and add more functionality on this front based on feedback.\n\nNote that the return types of the knob set generators are internal to RapidFire AI and \nthey are usable only within the context of the config group generators below.",
+    "sources": [
+      {
+        "file": "configs.rst",
+        "lines": [
+          16,
+          54
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 2,
+    "answer": "**RapidFire AI’s adaptive execution engine vs. traditional sequential execution** | Aspect | Traditional sequential execution | RapidFire AI adaptive execution engine | |--------|----------------------------------|----------------------------------------| | **Execution model** | Runs each configuration **one‑after‑another**. A config must finish processing the **entire dataset** (all epochs for SFT/RFT or the full evaluation set for RAG) before the next config can start. | Executes configurations **interruptibly** on **shards (chunks)** of the data. All configs are scheduled **one shard at a time**, then the engine cycles to the next shard. | | **Data handling** | The whole training/evaluation set is kept in memory (or streamed) for the duration of a single config’s run. | The dataset is **randomly sharded** into a number of chunks (e.g., 4 in the illustration). Each shard is processed independently, allowing early visibility of results. | | **Resource utilization** | With a single GPU (e.g., A100/H100) the GPU is occupied by a single config for the whole run; no overlap or sharing occurs. | The engine **automatically swaps** adapters (and base models, if needed) across the GPU(s) and DRAM, using **shared‑memory‑based caching** that can spill to disk. This enables multiple configs to share the same hardware concurrently. | | **Concurrency / learning experience** | Purely sequential → you see the learning curve of config 3 only after configs 1 and 2 have completed all epochs. | **Concurrent learning**: while config 3 has not even started its first epoch, RapidFire AI already shows the learning behavior of all three configs on the first 2‑3 shards. | | **Overhead** | No swapping overhead, but the total runtime is longer because each config must wait for the full dataset pass. | Swapping overhead is **tiny** – shown as a thin gray box in the Gantt chart – **< 5 % of total runtime** thanks to the efficient memory‑management techniques. | | **Inference / evaluation** | Evaluation metrics are computed only after the entire evaluation dataset has been processed, so you must wait for the final numbers.",
+    "retrieved_context": "[Source: difference.rst:1-31]\nWhat Makes RapidFire AI Different?\n==============\n\nThe crux of RapidFire AI's difference is in its *adaptive execution engine*: it enables \"interruptible\"\nexecution of configurations across GPUs/CPUs. To do so, it first shards the training and/or evaluation \ndataset randomly into \"chunks\" (also called \"shards\").\nThen instead of waiting for a run to see the whole dataset for all epochs (for SFT/RFT) or for full \neval metrics calculation (for RAG evals), RapidFire AI schedules all runs on *one shard at a time*, \nand then cycles through all shards.\n\nSuppose you have only 1 GPU, say an A100 or H100, and you want to run SFT on a Llama model. \nCurrent tools force you to run one config after another *sequentially* as shown in the (simplified) illustration below. \nIn contrast, by operating on shards, RapidFire AI offers a far more concurrent learning experience by \nautomatically *swapping* adapters (and base models, if needed) across GPU(s) and DRAM. \nIt does this via efficient shared memory-based caching mechanisms that can spill to disk when needed.\n\n.. image:: /images/gantt-1gpu.png\n   :width: 800px\n\nIn the above figure, all 3 model configs are shown for 1 epoch. RapidFire AI is set to use 4 chunks.\nSo, before model config 3 (M3) even starts in the sequential approach, RapidFire AI already shows you \nthe learning behaviors of all 3 configs on the first 2-3 chunks. \nThe overhead of swapping, represented by the thin gray box, is minimal, less than 5% of the runtime,\nas per our measurements--thanks to our new efficient memory management techniques.\n\nFor inference evals for RAG/context engineering, such sharded execution means RapidFire AI surfaces eval metrics \nsooner based on a statistical technique known as *online aggregation* from the database systems literature.\nBasically, see estimated values and confidence intervals for all eval metrics in real time as the shards \nget processed, ultimately converging to the exact metrics on the full dataset.",
+    "sources": [
+      {
+        "file": "difference.rst",
+        "lines": [
+          1,
+          31
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 3,
+    "answer": "**Parameters accepted by the `Experiment` constructor (`__init__`)** | Parameter | Type | Required / Optional | Default value | Description | |-----------|------|----------------------|---------------|-------------| | `experiment_name` | `str` | **Required** | – | A unique name for the experiment. This identifier is used to distinguish the experiment from any others you may create. | | `mode` | `str` | Optional | `\"fit\"` | The mode in which the experiment will run. It must be either `\"fit\"` (for training) or `\"eval\"` (for evaluation). If omitted, the constructor assumes `\"fit\"`. | | `experiments_path` | `str` | Optional | `\"./rapidfire_experiments\"` | The filesystem path to the folder where the experiment’s artifacts (logs, checkpoints, results, etc.) will be stored. If not provided, a folder named `rapidfire_experiments` in the current working directory is used. | **Return** - The constructor does not return a value; it returns `None` after initializing the `Experiment` object. These three parameters—`experiment_name`, `mode`, and `experiments_path`—are the complete set of arguments the `Experiment` constructor accepts, as documented in the RapidFire AI `experiment.rst` file.",
+    "retrieved_context": "[Source: experiment.rst:22-67]\nExperiment Constructor \n------\n\nConstructor to instantiate a new experiment. \n\n.. py:function:: __init__(self, experiment_name: str, mode: str = \"fit\", experiments_path: str = \"./rapidfire_experiments\") -> None\n\n\t:param experiment_name: Unique name for this experiment\n\t:type experiment_name: str\n\t\n\t:param mode: Mode of this experiment, either :code:`\"fit\"` or :code:`\"eval\"`; default is :code:`\"fit\"`\n\t:type mode: str\n\t\n\t:param experiments_path: Path to a folder to store this experiment's artifacts. Default is ``\"./rapidfire_experiments\"``)\n\t:type experiments_path: str, optional \n\n\t:return: None\n\t:rtype: None\n\n**Example:**\n\n.. code-block:: python\n\n\t# Based on SFT chatbot tutorial notebook\n\t>>> experiment = Experiment(experiment_name=\"exp1-chatqa\", mode=\"fit\")\n\tExperiment exp1-chatqa created ...\n\n\t# Based on FiQA RAG chatbot tutorial notebook\n\t>>> experiment = Experiment(experiment_name=\"exp1-fiqa\", mode=\"eval\")\n\tExperiment exp1-fiqa created ...\n\n\n**Notes:**\n\nYou can instantiate as many experiment objects as you want. \nWe recommend explicitly ending a previous experiment (see :func:`end()` below) before starting \na new one so that you are cognizant of your code and/or config changes across them.\n\nIf you are using Jupyter and if its kernel restarts or gets interrupted for whatever reason, you \ncan just reconnect the kernel and pick up that experiment from where you left off by just rerunning \nits constructor cell as is (unless you ended the experiment explicitly). \nUsing that object you can continue that experiment as before.",
+    "sources": [
+      {
+        "file": "experiment.rst",
+        "lines": [
+          22,
+          67
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 4,
+    "answer": "The provided excerpt only explains that the `param_config` argument can accept a config‑group generator such as `RFGridSearch()` or `RFRandomSearch()`, but it does not describe how those two generators differ in the way they treat knob values. Therefore, based on the retrieved context, I cannot specify the distinction between `RFGridSearch` and `RFRandomSearch` regarding knob handling.",
+    "retrieved_context": "[Source: experiment.rst:116-129]\nThe :code:`param_config` argument is very versatile in allowing you to construct various knob combinations \nand launch them in one go.  \nIt can be a single config dictionary, a :code:`list` of config dictionaries, a config group generator output \n(:func:`RFGridSearch()` or :func:`RFRandomSearch()` for now), or even a :code:`list` with mix of configs or \nconfig group generator outputs as its elements.\nPlease see the :doc:`the Multi-Config Specification page</search>` for more details. \n\nEach individual config is passed as input to your :func:`create_model_fn()`. Inside it you can use whatever \nknob you set in the config group, e.g., model type or name to instantiate a model accordingly. \nYou can import models from libraries such as HuggingFace transformers or load your own PyTorch checkpoints.\n\nThe :code:`num_chunks` argument is a critical one that enables you to balance a higher degree of concurrency \nyou desire for cross-config comparisons against the (relatively minor) extra swapping overhead incurred. \nWe recommend at least 4, which means you will see results for all runs on 1/4th of the data at a time.",
+    "sources": [
+      {
+        "file": "experiment.rst",
+        "lines": [
+          116,
+          129
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 5,
+    "answer": "**Setting up RapidFire AI for RAG evaluation on a machine that has no GPUs** 1. **Install RapidFire AI** Follow the normal “Full Installation” steps (the same procedure you would use on a GPU‑enabled machine). The installation itself does **not** require a GPU; it only pulls in the Python packages and command‑line tools that RapidFire AI needs. 2. **Skip any self‑hosted model components** - If you are **only** using OpenAI’s hosted APIs for both embedding and generation, you do **not** need to install or run any local model servers (e.g., no `vllm`, `llama.cpp`, or other GPU‑dependent back‑ends). - This means you can leave out any steps that involve downloading or building self‑hosted model binaries, and you can ignore any GPU‑specific configuration flags. 3. **Provide an OpenAI API key** - RapidFire AI requires a valid OpenAI API key when you are using the OpenAI services. - Supply the key via a **config argument** when you launch the evaluation scripts or notebooks. - The exact syntax is demonstrated in the **GSM8K** and **SciFact** tutorial notebooks that ship with RapidFire AI. In those notebooks you will see something like: ```python from rapidfire import RapidFireConfig cfg = RapidFireConfig( openai_api_key=\"sk-XXXXXXXXXXXXXXXXXXXXXXXX\" ) ``` - Pass this `cfg` (or the equivalent command‑line flag) to the RAG evaluation command you run. 4. **Run the RAG evaluation** - With the package installed and the config containing your OpenAI key, you can execute the RAG evaluation notebooks or CLI commands exactly as shown in the tutorials. - Because all embedding and generation calls are routed to OpenAI’s cloud endpoints, the evaluation will",
+    "retrieved_context": "[Source: walkthroughrag.rst:24-32]\nFull Installation\n-----------------------\n\nTo install RapidFire AI for RAG/context engineering on your local machine or remote/cloud instance for complete functionality without limitations, follow the steps below.\n\nNote that if you plan to use only OpenAI APIs and not self-hosted models (for embedding or generation), you do NOT need GPUs on your machine. \nBut you must provide a valid OpenAI API key via a config argument as shown in the GSM8K and SciFact tutorial notebooks.",
+    "sources": [
+      {
+        "file": "walkthroughrag.rst",
+        "lines": [
+          24,
+          32
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 6,
+    "answer": "RapidFire AI supports four Interactive Control (IC) Operations: 1. **Stop** – halts a running job. 2. **Resume** – restarts a job that has been stopped. 3. **Clone‑Modify** – creates a copy of a running job that can be altered (e.g., with different hyper‑parameters). 4. **Delete** – removes a job from the system. These are the four IC Ops available for controlling runs in flight during a `run_fit()`.",
+    "retrieved_context": "[Source: glossary.rst:73-82]\nInteractive Control Ops (IC Ops)\n------\n\nOperations to control runs in flight during a :func:`run_fit()`.  \nRapidFire AI automatically reapportions GPU resources across runs under the hood. \nWe currently support 4 IC Ops: Stop, Resume, Clone-Modify, and Delete.\n\nRead more here: :doc:`Dashboard: Interactive Control (IC) Ops</icops>`.",
+    "sources": [
+      {
+        "file": "glossary.rst",
+        "lines": [
+          73,
+          82
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 7,
+    "answer": "**What `preprocess_fn` does in the `run_evals` pipeline** * `preprocess_fn` is a **mandatory user‑provided function** that prepares the data that will be fed to the generator model. * It is called **once for every batch** of examples during the evaluation run, **right before the generation step**. * The function must take the raw batch, apply any needed transformations (e.g., formatting, token‑insertion, few‑shot construction, RAG‑based context stitching), and return a new dictionary that contains at least a key called **`\"prompts\"`**. * The `\"prompts\"` value must be a list of fully‑formatted prompt strings that the generator will receive. * Any other fields from the original batch can be copied into the returned dictionary if you need them later in the pipeline (e.g., for metric calculation). **Arguments the system injects into `preprocess_fn`** When the pipeline invokes `preprocess_fn`, it automatically supplies three arguments: | Argument | Type | Description | |----------|------|-------------| | `batch` | `dict[str, list]` | A dictionary representing one batch of examples. Each key is a dataset field name and each value is a list of the field’s values for the examples in that batch. | | `rag` | `RFLangChainRagSpec` | The RAG (Retrieval‑Augmented Generation) specification object. It contains the configuration for document‑chunk retrieval and how the retrieved context should be serialized into the prompt. | | `prompt_manager` | `RFPromptManager` | The prompt‑manager object that handles instruction templates, few‑shot examples, and any other prompt‑building logic defined in the leaf config. | **Signature (as documented)** ```python def preprocess_fn( batch: dict[str, list], rag: RFLangChainRagSpec, prompt_manager: RFPromptManager ) -> dict[str, list]: ... ``` The function must return a dictionary (typically containing the `\"prompts\"` key) that the generator will use for the next step of the evaluation.",
+    "retrieved_context": "[Source: evalsfunctions.rst:8-36]\nPreprocess Function\n-------------------\n\nMandatory user-provided function to prepare the inputs to be given to the generator model. \nIt is invoked for each batch during the evaluation process before generation.\nPass it directly to the :code:`preprocess_fn` key in your eval config dictionary.\n\nThe system injects into this function the batch data, as well as the RAG spec and \nthe prompt manager of an individual leaf config.\n\n.. py:function:: preprocess_fn(batch: dict[str, list], rag: RFLangChainRagSpec, prompt_manager: RFPromptManager) -> dict[str, list]\n\n   :param batch: Dictionary with a batch of examples with dataset field names as keys and lists as values\n   :type batch: dict[str, list]\n\n   :param rag: RAG specification object for document chunk retrieval and context serialization\n   :type rag: RFLangChainRagSpec\n\n   :param prompt_manager: Prompt manager object for handling instructions and few-shot examples\n   :type prompt_manager: RFPromptManager\n\n   :return: Dictionary with the preprocessed batch. It must have a reserved key :code:`\"prompts\"` for the fully formatted prompts for the generator. Other key-value pairs from the original batch can also be copied over if you want.\n   :rtype: dict[str, list]\n\n**Examples:**\n\n.. code-block:: python",
+    "sources": [
+      {
+        "file": "evalsfunctions.rst",
+        "lines": [
+          8,
+          36
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 8,
+    "answer": "RapidFire AI works with three vector‑store backends: | Vector‑store backend | Description (from the documentation) | |----------------------|----------------------------------------| | **FAISS** (default) | An in‑memory index that RapidFire AI creates and uses when no external store is configured. | | **Pinecone** | A hosted, serverless or pod‑based vector database service that can be used as an external persistent store. | | **PostgreSQL PGVector** | A self‑hosted or managed PostgreSQL extension that provides persistent vector storage. | Each external store (Pinecone and PGVector) can be used in any of three operation modes: | Mode | What it does | |------|--------------| | **Create mode** | Builds a brand‑new index from the base documents supplied inside RapidFire AI and then uses that index for Retrieval‑Augmented Generation (RAG). | | **Read mode** | Retrieves vectors from an already‑existing index and uses that index for RAG. | | **Update mode** | Adds new content to an existing index (by ingesting additional base documents inside RapidFire AI) and then uses the updated index for RAG. | Thus, RapidFire AI supports the three backends **FAISS, Pinecone, and PGVector**, and the external backends (Pinecone and PGVector) offer the three modes **Create, Read, and Update**.",
+    "retrieved_context": "[Source: rag_fiqa.rst:46-64]\nExternal Vector Stores: Pinecone and PGVector\n-------\n\nRapidFire AI also supports external persistent vector stores beyond the default in-memory FAISS.\nThis allows you to scale to larger corpora, persist indexes across runs and experiments, and leverage managed vector DBMS services.\nAs of this writing, **Pinecone** (hosted serverless or pod-based) and **PostgreSQL PGVector** (self-hosted or managed) are supported.\n\nEach external store supports three modes of operation:\n\n- **Create mode:** Build a new index from base documents from within RapidFire AI itself and use it for RAG.\n- **Read mode:** Retrieve from a pre-existing index and use it for RAG. \n- **Update mode:** Add new content to an existing index from additional base documents from within RapidFire AI itself and use it for RAG. \n\nSee the :doc:`API: LangChain RAG Spec page</ragspecs>` for more details on how to specify these external vector stores.\n\nThe FiQA RAG tutorial notebooks have also been extended to showcase the external stores as below:\n\n- **Pinecone**: `View on GitHub <https://github.com/RapidFireAI/rapidfireai/blob/main/tutorial_notebooks/rag-contexteng/rf-tutorial-rag-fiqa-pinecone.ipynb>`__\n- **PGVector**: `View on GitHub <https://github.com/RapidFireAI/rapidfireai/blob/main/tutorial_notebooks/rag-contexteng/rf-tutorial-rag-fiqa-pgvector.ipynb>`__",
+    "sources": [
+      {
+        "file": "rag_fiqa.rst",
+        "lines": [
+          46,
+          64
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 9,
+    "answer": "The **DataFrame** returned by `experiment.get_runs_info()` includes the following columns: | Column | Description | |--------|-------------| | **run_id** | Identifier for the run. | | **status** | Current status of the run (e.g., running, completed, failed). | | **mlflow_run_id** | Corresponding MLflow run identifier. | | **completed_steps** | Number of steps that have been completed in the run. | | **total_steps** | Total number of steps that the run is expected to execute. | | **start_chunk_id** | ID of the chunk where the run started. | | **num_chunks_visited_curr_epoch** | Number of chunks visited in the current epoch. | | **num_epochs_completed** | Number of epochs that have been completed. | | **error** | Any error information associated with the run. | | **source** | Source information for the run (e.g., script or notebook). | | **ended_by** | Entity that caused the run to end (e.g., user, system). | | **warm_started_from** | Identifier of a previous run from which this run was warm‑started, if applicable. | | **config** | The full configuration dictionary used for the run. | These columns provide comprehensive metadata about every `run_fit()` invocation in the current experiment.",
+    "retrieved_context": "[Source: experiment.rst:210-243]\nGet Runs Information\n-------\n\nReturns metadata about all the runs from across all :func:`run_fit()` invocations in the current experiment. \n\n.. py:function:: get_runs_info(self) -> pd.DataFrame:\n\n\t:return: A DataFrame with the following columns: run_id, status, mlflow_run_id, completed_steps, total_steps, start_chunk_id, num_chunks_visited_curr_epoch, num_epochs_completed, error, source, ended_by, warm_started_from, config (full config dictionary)\n\n\t:rtype: pandas.DataFrame\n\n**Examples:**\n\n.. code-block:: python\n\n\t# Get metadata of all runs from this experiments so far; based on SFT notebook\n\tall_runs_info = experiment.get_runs_info()\n\tall_runs_info # Screenshot of output below\n\n.. raw:: html\n\n    <img src=\"_static/get-runs-info.png\" alt=\"Outputs of get runs info\" \n         style=\"cursor: zoom-in; max-width: 100%;\" onclick=\"this.requestFullscreen()\">\n\n\n**Notes:**\n \nThis function is useful for programmatic post-processing and/or pre-processing of runs and their config knobs.\nFor instance, you can use it as part of new custom AutoML procedure to launch a new :func:`run_fit()` with new config \nknob values based on :func:`get_results()` from past :func:`run_fit()` invocations.\n\nWe plan to expand this API in the future to return other details about runs such as total runtime, GPU utilization, etc. based on feedback.",
+    "sources": [
+      {
+        "file": "experiment.rst",
+        "lines": [
+          210,
+          243
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 10,
+    "answer": "The retrieved documentation only shows one example of a search configuration: ```python search_cfg={\"type\": \"similarity\", \"k\": 10} ``` It specifies the **type** value `\"similarity\"` and a parameter `k`. The text does not list any other supported search algorithm types, so the three types you’re asking about are not identified in the provided context.",
+    "retrieved_context": "[Source: ragspecs.rst:265-301]\nrag_cpu = RFLangChainRagSpec(\n        document_loader=DirectoryLoader(\n            path=\"datasets/scifact/\",\n            glob=\"corpus.jsonl\",\n            loader_cls=JSONLoader,\n            loader_kwargs={\n                \"jq_schema\": \".\",\n                \"content_key\": \"text\",\n                \"metadata_func\": metadata_func,  # Custom metadata extraction\n                \"json_lines\": True,\n                \"text_content\": False,\n            },\n            sample_seed=42,\n        ),\n        ...\n        vector_store_cfg={\"type\": \"faiss\"},\n        search_cfg={\"type\": \"similarity\", \"k\": 10},\n        reranker_cfg={\n            ...\n        },\n        document_template=custom_template,  # Custom formatting using ingested metadata\n    )\n\n.. code-block:: python\n\n    # Based on the FiQA Pinecone tutorial notebook\n    spec = ServerlessSpec(cloud=\"gcp\", region=\"us-central1\")\n\n    # Create mode\n    vector_store_cfg_create={\n        \"type\": \"pinecone\",\n        \"pinecone_api_key\": PINECONE_API_KEY, # Or set the PINECONE_API_KEY environment variable\n        \"spec\": spec,\n        \"metric\": \"cosine\",\n        \"batch_size\": 1024, # documents are embedded in batches of 1024. Defaults to 128.\n    }",
+    "sources": [
+      {
+        "file": "ragspecs.rst",
+        "lines": [
+          265,
+          301
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 11,
+    "answer": "**Online aggregation** in RapidFire AI evals refers to the way the system computes metric estimates while the evaluation is still in progress. The data points in an eval’s dataset are **assigned to shards uniformly at random**, meaning RapidFire AI samples without replacement. As the shards are processed, the system projects the final metric values and attaches confidence intervals to those projections. Because the sampling is done without replacement, RapidFire AI can apply **three different strategies for calculating confidence intervals** for those projected metric estimates. The specific strategy to use, the confidence level (e.g., 95 %), and whether to apply a finite‑population correction (FPC) are supplied in the configuration under the key `online_strategy_kwargs`, for example: ```python \"online_strategy_kwargs\": { \"strategy_name\": \"normal\", # one of the three supported strategies \"confidence_level\": 0.95, # recommended confidence level \"use_fpc\": True, # whether to apply finite‑population correction }, ``` *The retrieved excerpt does not list the names or details of the three strategies; it only shows an example (`\"normal\"`). Therefore, the exact three strategy names cannot be provided from the given context.*",
+    "retrieved_context": "[Source: onlineagg.rst:93-110]\nConfidence Intervals\n--------------------\n\nThe data points in the evals dataset are **assigned to shards uniformly randomly**, i.e., \nRapidFire AI performs sampling without replacement. \nBased on that, it supports 3 strategies to calculate confidence intervals for projected estimates of metrics. \nYou can indicate the confidence level (we recommend 95%) and whether to perform \"finite population correction\" (FPC) or not. \nThese values can be specified under the key :code:`\"online_strategy_kwargs\"` in your config dictionary as illustrated below.\n\n.. code-block:: python\n\n    # Based on FiQA RAG tutorial use case\n    \"online_strategy_kwargs\": {\n        \"strategy_name\": \"normal\",\n        \"confidence_level\": 0.95,\n        \"use_fpc\": True,\n    },",
+    "sources": [
+      {
+        "file": "onlineagg.rst",
+        "lines": [
+          93,
+          110
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 12,
+    "answer": "**Warm‑starting a clone with the Clone‑Modify IC Op** 1. **Open the Clone‑Modify panel** while a run is *ongoing, stopped, or resumed*. The panel shows an editable text box that contains the full knob‑configuration dictionary of the **parent** run you are cloning. 2. **Edit the configuration** as desired (learning‑rate, LoRA rank, base model, etc.). The edit is done directly in the dashboard; you do **not** need to write code. 3. **Enable warm‑starting** – the panel offers the option to “warm‑start” the new clone. When you select this, the clone will be initialized with the **parent’s weights** (the parameters learned up to the point where the clone is created). 4. **Submit the operation** – click **“Submit”**. All queued Clone‑Modify ops (including the warm‑started clone) will start together at the next chunk boundary, and the clone will appear on the plots from that chunk onward. --- ### Constraints on warm‑starting - **Identical neural architecture is required**. The clone must have the *exact same* model architecture as the parent, **including any LoRA adapters**. If the architecture differs in any way, the system will raise an error and the warm‑start will not be performed. These are the only constraints mentioned for warm‑starting a clone via Clone‑Modify.",
+    "retrieved_context": "[Source: icops.rst:123-167]\nClone-Modify\n----\n\nThis is a powerful IC Op that is applicable to any ongoing, stopped, or resumed run. \nIt allows you to add \"clones\" of a chosen run, called the \"parent\" run, during a :func:`run_fit()`. \nThe IC Op panel displays an editable text box with the full knob config dictionary of the parent. \n\nEdit any knobs, e.g., learning rate, LoRA rank, or even base model as if you are injecting \nthat new run config from code, except this is done conveniently from the metrics dashboard itself. \nAs of this writing, we only support providing a single config for this IC Op.\nSoon we will support providing a config-group generator such as :code:`RFGridSearch()` or\n:code:`RFRandomSearch()` as well in the IC Op panel itself akin to the launching code.\n\nYou can also **warm-start** a clone using its parent's weights if you'd like. \nWarm-started clones inherit their parent's learning behavior so far and thus, they can reach better \neval metrics faster. \nNote that warm starting is only allowed if the clones have *identical* neural architecture as the \nparent, including LoRA adapters; otherwise, it will error out.\n\nWhen you are ready with your clone's config, click \"Submit\" to execute this IC Op.\n\n\n.. raw:: html\n\n    <img src=\"_static/icop-clone2.png\" alt=\"IC Op Clone-Modify\" \n         style=\"cursor: zoom-in; max-width: 100%;\" onclick=\"this.requestFullscreen()\">\n\n    <img src=\"_static/icop-clone.png\" alt=\"IC Op Clone-Modify\" \n         style=\"cursor: zoom-in; max-width: 100%;\" onclick=\"this.requestFullscreen()\">\n\n\nClones will automatically appear on the plots from the next chunk onward; just refresh the page. \nRapidFire AI's adaptive scheduler automatically reapportions GPUs across all runs, including clones.\nSo, do not need to worry about manually splitting GPUs across models, juggling new processes, etc.\nClones are treated just like any other run; so, you can clone that clone later with IC Ops again.\n\nYou can submit multiple Clone-Modify ops on the same run or different runs whenever you want. \nThey will get queued up and all clones will start together at the next chunk boundary. \n\nClone-Modify combined with Stop enables you to turbocharge how you leverage your intuition about your \nAI use case, dataset, models, and eval metrics to dramatically cut down time to reaching much better \neval metrics even within a single experiment.",
+    "sources": [
+      {
+        "file": "icops.rst",
+        "lines": [
+          123,
+          167
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 13,
+    "answer": "**Purpose of `accumulate_metrics_fn`** - It is an **optional, user‑provided function** that runs **once, after every data batch has been processed**. - Its job is to **aggregate the per‑batch metric results** (the dictionaries returned by your `eval.compute_metrics_fn`) into a single, dataset‑wide metric value. - You supply it in the eval configuration under the key `accumulate_metrics_fn`. - Use it when a metric cannot be simply summed across batches—for example, when you need a **(weighted) average, a custom reduction, or any other non‑distributive aggregation logic**. **What happens if it is not provided?** - The evaluation framework assumes that **all metrics are distributive**. - In that case, after each batch the framework will **sum the metric values** across batches automatically. - No custom aggregation is performed; the final metric values are just the summed totals of the per‑batch `\"value\"` entries returned by `eval.compute_metrics_fn`.",
+    "retrieved_context": "[Source: evalsfunctions.rst:295-312]\nEval Accumulate Metrics Function\n----------------------------\n\nOptional user-provided function to aggregate algebraic eval metrics across all batches of the data. \nIf this function is not provided, all metrics returned by :func:`eval.compute_metrics_fn()` \nwill be assumed to be distributive (i.e., summed across batches) by default. Use this function \nwhen metrics require (weighted) averaging or other custom dataset-wide aggregation logic.\n\nIt is invoked once at the very end of the evaluation process after all batches have been processed.\nPass it directly to the :code:`accumulate_metrics_fn` key in your eval config dictionary.\n\n.. py:function:: eval.accumulate_metrics_fn(aggregated_metrics: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]\n\n   :param aggregated_metrics: Dictionary with a metric's name as key and a list of per-batch metric dictionaries as values from across all data batches. Inside each value dictionary, at least the reserved key :code:`\"value\"` will exist that was returned by your :code:`eval_compute_metrics_fn` function.\n   :type aggregated_metrics: dict[str, list[dict[str, Any]]]\n\n   :return: Dictionary with a metric's name as key and a dictionary as value. The value dictionary can have these keys:",
+    "sources": [
+      {
+        "file": "evalsfunctions.rst",
+        "lines": [
+          295,
+          312
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 14,
+    "answer": "**Dashboards supported for logging metrics** | Dashboard | Status | |-----------|--------| | **MLflow** (RapidFire AI’s own MLflow‑fork dashboard) | Enabled by default; metrics are logged in MLflow format and shown automatically. | | **TensorBoard** | Optional – can be turned on. | | **Trackio** | Optional – can be turned on. | | *Other dashboards (e.g., Weights & Biases, CometML)* | Planned for a future release (not yet available). | **How to choose which dashboards to use** RapidFire AI lets you enable any combination of the three supported back‑ends (MLflow, TensorBoard, Trackio). 1. **Via the server start command** ```bash rapidfireai start --tracking-backends [mlflow | tensorboard | trackio] ``` - You can list one, two, or all three back‑ends after `--tracking-backends`. - Example to enable MLflow and TensorBoard: ```bash rapidfireai start --tracking-backends mlflow tensorboard ``` 2. **Via environment variables (in Python code or a notebook)** ```python import os os.environ[\"RF_MLFLOW_ENABLED\"] = \"true\" # enable MLflow os.environ[\"RF_TENSORBOARD_ENABLED\"] = \"true\" # enable TensorBoard os.environ[\"RF_TRACKIO_ENABLED\"] = \"true\" # enable Trackio ``` - Set each variable to `\"true\"` for the dashboards you want; omit or set to `\"false\"` to leave a dashboard disabled. **Summary** RapidFire AI currently supports three metric‑logging dashboards—MLflow (default), TensorBoard, and Trackio. You select which to use either by passing the desired back‑ends to `rapidfireai start --tracking-backends` or by setting the corresponding `RF_…_ENABLED",
+    "retrieved_context": "[Source: walkthroughft.rst:135-158]\nStep 2c (optional): Change the dashboard for visualization\n-----------\n\nBy default RapidFire AI logs metrics plots in MLflow format and displays them automatically in \nits own MLflow-fork dashboard. \nThe dashboard URI is printed when the server is started; open it in a browser. \nAs of this writing, RapidFire AI also supports TensorBoard and Trackio for logging metrics.\n\nSpecify any one, two, or all three dashboards to use with the following server start argument. \nSupport for other popular dashboards such as Weights & Biases and CometML is coming soon. \n\n.. code-block:: bash\n\n   rapidfireai start --tracking-backends [mlflow | tensorboard | trackio]\n\nAlternatively, set the dashboard using its environment variable as below in your python code/notebook:\n\n.. code-block:: python\n\n   os.environ[\"RF_MLFLOW_ENABLED\"] = \"true\"\n   os.environ[\"RF_TENSORBOARD_ENABLED\"] = \"true\"\n   os.environ[\"RF_TRACKIO_ENABLED\"] = \"true\"",
+    "sources": [
+      {
+        "file": "walkthroughft.rst",
+        "lines": [
+          135,
+          158
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 15,
+    "answer": "**Key LoRA knobs that are usually experimented with in `RFLoraConfig`** | Knob | What it controls | Common starting values / typical range | |------|------------------|----------------------------------------| | `r` (rank) | The size of the low‑rank adapter matrix – the most critical knob for how much capacity the LoRA adapter has. | A power‑of‑2 value between **8 and 128** (e.g., 8, 16, 32, 64, 128). | | `lora_alpha` | The scaling factor that determines the adaptation strength of the LoRA weights. | Typical values are **16, 32, 64**. It is often set to **2 × `r`**, but can be varied independently. | | `target_modules` | The specific linear layers in the model to which LoRA is applied. | Common selections are: <br>• **Query/Value only** – `[\"q_proj\", \"v_proj\"]` <br>• **Query/Key/Value** – `[\"q_proj\", \"k_proj\", \"v_proj\"]` <br>• **All linear layers** – `[\"q_proj\", \"k_proj\", \"v_proj\", \"o_proj\", \"gate_proj\", \"up_proj\", \"down_proj\"]` | These three knobs—`r`, `lora_alpha`, and `target_modules`—are the primary levers that practitioners adjust when tuning LoRA adapters with `RFLoraConfig`. The values above are the typical defaults or starting points from which further experimentation is performed.",
+    "retrieved_context": "[Source: models.rst:39-59]\n# 2 combinations\n    RFLoraConfig( \n        r=64, lora_alpha=128,\n        target_modules=List([[\"q_proj\", \"v_proj\"], \n        [\"q_proj\", \"k_proj\", \"v_proj\", \"o_proj\", \"gate_proj\", \"up_proj\", \"down_proj\"]]), \n        bias=\"none\"\n    )\n\n**Notes:**\n\nIn terms of impact on LLM behavior, the LoRA knobs that are usually experimented with are as follows:\n\n* :code:`r` (rank): The most critical knob. Typically a power of 2 between 8 and 128. Higher rank means higher adapter learning capacity but slightly higher GPU memory footprint and compute time.\n\n* `lora_alpha`: Controls adaptation strength. Typical values are 16, 32, and 64. Usually set to 2x :code:`r`, but this can be varied too.\n\n* :code:`target_modules`: Which layers to apply LoRA to. Common options:\n\n  * Query/Value only: `[\"q_proj\", \"v_proj\"]`\n  * Query/Key/Value: `[\"q_proj\", \"k_proj\", \"v_proj\"]`\n  * All linear layers: `[\"q_proj\", \"k_proj\", \"v_proj\", \"o_proj\", \"gate_proj\", \"up_proj\", \"down_proj\"]`",
+    "sources": [
+      {
+        "file": "models.rst",
+        "lines": [
+          39,
+          59
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 16,
+    "answer": "When you build a config group with **`List()`** or **`Range()`**, RapidFire AI looks at the values you give to the search‑stage parameter **`k`** (`search_cfg`) and the reranker‑stage parameter **`top_n`** (`reranker_cfg`). * **Rule:** If a particular pair has **`k` < `top_n`**, that pair is considered meaningless and RapidFire AI **automatically omits it** from the grid of runs. * **All other pairs** (i.e., where `k` ≥ `top_n`) are kept and will generate a valid run. **Illustrative example from the docs** - `k = List([5, 10])` - `top_n = List([5, 6])` This would normally produce a 2 × 2 grid: | k | top_n | |---|-------| | 5 | 5 | | 5 | 6 | |10 | 5 | |10 | 6 | RapidFire AI removes the only invalid combination (**k = 5, top_n = 6**) because `5 < 6`. The remaining three combinations are kept and executed. So, the handling is simply: **omit any (k, top_n) pair where k is smaller than top_n; keep all others**.",
+    "retrieved_context": "[Source: ragspecs.rst:381-389]\n.. note::\n  When constructing a config group with :func:`List()` or :func:`Range()`, the interaction of :code:`k` in :code:`search_cfg` with :code:`top_n` in :code:`reranker_cfg` has a nuance. If the assigned :code:`k` is less than the assigned :code:`top_n`, the combination is meaningless and will be omitted automatically by RapidFire AI. All other combinations will create valid runs. For example, if :code:`k` is :func:`List([5, 10])` and :code:`top_n` is :func:`List([5, 6])`, then in the 2 x 2 grid obtained, the combination :code:`k` = 5 and :code:`top_n` = 6 will be automatically omitted but the other 3 will be valid.\n\nFinally, here is a comprehensive flowchart explaining the control flow of all the components and arguments in the RAG spec based on what you need for your use case.\n\n.. image:: /images/ragspec-flowchart.png\n   :width: 1000px",
+    "sources": [
+      {
+        "file": "ragspecs.rst",
+        "lines": [
+          381,
+          389
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 17,
+    "answer": "RapidFire AI requires **Python 3.12 or newer** – you should verify that the `python3` executable in your shell reports version 3.12 before you create or activate the virtual environment. The retrieved troubleshooting page does not list a specific command for diagnosing installation issues, so that information isn’t available in the provided context.",
+    "retrieved_context": "[Source: troubleshooting.rst:1-9]\nTroubleshooting\n===============\n\nUse this page to diagnose and resolve common issues when installing and running RapidFire AI.\n\n.. note::\n\n  RapidFire AI requires Python 3.12+. Verify your shell's ``python3`` is 3.12 before creating/activating the venv.",
+    "sources": [
+      {
+        "file": "troubleshooting.rst",
+        "lines": [
+          1,
+          9
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 18,
+    "answer": "I’m sorry, but the provided context does not contain any information about the `document_template` in `RFLangChainRagSpec` or its default behavior.",
+    "retrieved_context": "[Source: ragspecs.rst:25-35]\n* **Query Processing:** Workers operate in parallel on the eval set examples to embed them, retrieve relevant chunks from the vector store, rerank them, construct the full context, and then generate the outputs.\n\n.. image:: /images/ragspec-2.png\n   :width: 800px\n\nDepending on the state of your use case's data, you can invoke only the Query Processing stage or both stages in one go via the same :class:`RFLangChainRagSpec` depending on what arguments are provided:\n\n* **With Preprocessing:** This creates both Document Preprocessing workers and Query Processing workers. Provide :code:`document_loader`, optional :code:`text_splitter`, :code:`embedding_cfg`, and optional :code:`vector_store_cfg`. The document preprocessing workers operate on the base data, produce chunks (if :code:`text_splitter` provided), embed the chunks (or the whole documents if :code:`text_splitter` is skipped), and store them in the vector store. If :code:`vector_store_cfg` is not provided, RapidFire AI defaults to creating a FAISS flat vector store for you.",
+    "sources": [
+      {
+        "file": "ragspecs.rst",
+        "lines": [
+          25,
+          35
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 19,
+    "answer": "**Return value of `run_evals()`** - `run_evals()` **does return a value**. - The return is **a dictionary** whose **keys are the run/config IDs**. - Each key maps to a **2‑tuple**: 1. **First element** – a dictionary containing **all aggregated metrics** for that run/config. 2. **Second element** – a dictionary containing **all cumulative metrics** for that run/config. **How this differs from `run_fit()`** - `run_fit()` **has no return value** (it returns `None`). - `run_evals()` is the only one that provides the detailed results dictionary described above.",
+    "retrieved_context": "[Source: experiment.rst:181-193]\nJust like with :func:`run_fit()` above, you can provide a single config dictionary, a :code:`list` of config \ndictionaries, a config group generator output (:func:`RFGridSearch()` or :func:`RFRandomSearch()` for now), \nor even a :code:`list` with mix of configs or config group generator outputs as its elements.\nPlease see the :doc:`the Multi-Config Specification page</search>` for more details. \n\nThe :code:`num_shards` argument is identical to the :code:`num_chunks` argument of :func:`run_fit()` above. \nThat is, it let you balance the degree of concurrency for cross-config comparisons against the (minor) \nextra swapping overhead incurred. Again, we recommend at least 4, which means you will see results being \nupdated for all runs on 1/4th of the data at a time.\n\nUnlike :func:`run_fit()`, this function does have a return value. In particular, it will return a dictionary \nwith the run/config ID as the key. The value is a 2-tuple with a dictionary each for all aggregated metrics \nand all cumulative metrics.",
+    "sources": [
+      {
+        "file": "experiment.rst",
+        "lines": [
+          181,
+          193
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 20,
+    "answer": "RapidFire AI supports **two kinds of generator configurations**: | Generator config type | What it represents | Underlying system it wraps | |----------------------|--------------------|----------------------------| | **Self‑hosted open LLMs** | Generators that run on your own infrastructure (open‑source language models). | The **vLLM** model configuration. | | **Closed‑model LLM APIs** | Generators accessed via a commercial API (e.g., OpenAI’s hosted service). | The **OpenAI API**. | Thus, the framework can use either a locally hosted open‑source model via vLLM or a proprietary cloud model via the OpenAI API.",
+    "retrieved_context": "[Source: generators.rst:1-8]\nAPI: Generator Configs\n===============\n\nRapidFire AI supports both self-hosted open LLMs and closed model LLM APIs as the generator. \nAs of this writing, it wraps around the model config of vLLM for the former and the OpenAI API for the latter. \nWe plan to expand support for more generator plugins, including Gemini and Claude APIs, based on feedback.",
+    "sources": [
+      {
+        "file": "generators.rst",
+        "lines": [
+          1,
+          8
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 21,
+    "answer": "**RFvLLMModelConfig** is a thin wrapper around vLLM’s own configuration objects – the general **vLLM `Config`** class and the **vLLM `SamplingParams`** class. Because of that, **any sampling‑related argument that vLLM’s `SamplingParams` class supports can be set through an `RFvLLMModelConfig` instance**. The key points about how you can configure those parameters are: | Aspect | Description (from the documentation) | |--------|----------------------------------------| | **Source of parameters** | The full list of sampling arguments is defined in vLLM’s `SamplingParams` class (see the vLLM docs linked in the source). | | **Value types** | In an `RFvLLMModelConfig`, each sampling argument (or “knob”) can be supplied as a **`List`** (to enumerate discrete values) **or a `Range`** (to define a numeric interval). This lets you describe a whole set of knob combinations that RapidFire will expand into individual config variants. | | **Purpose** | By specifying lists or ranges for the sampling knobs, you can generate a **base set of knob combinations** from which a full config group is produced, enabling systematic exploration of sampling settings. | | **Recommendation** | The documentation notes that you should at least list the most important knobs, though the exact names are not enumerated in the excerpt. | In short, **any sampling parameter that vLLM’s `SamplingParams` class accepts (e.g., temperature, top‑p, top‑k, etc.)",
+    "retrieved_context": "[Source: generators.rst:9-23]\nRFvLLMModelConfig\n------\n\nThis is a wrapper around vLLM's :class:`config` and :class:`SamplingParams` classes. \nThe full list of their arguments are available on `this page <https://docs.vllm.ai/en/latest/api/vllm/config/index.html>`__ \nand `this page <https://docs.vllm.ai/en/v0.6.4/dev/sampling_params.html>`__, respectively.\n\nThe difference here is that the individual arguments (knobs) can be :class:`List` valued or \n:class:`Range` valued in an :class:`RFvLLMModelConfig`. \nThat is how you can specify a base set of knob combinations from which a config group can \nbe produced. Also read :doc:`the Multi-Config Specification page</configs>`.\n\n.. py:class:: RFvLLMModelConfig\n\n  :param model_config: A dictionary with key-value pairs necessary for vLLM-based generation by a self-hosted LLM. All knobs given in this dictionary are simply passed to vLLM as is. vLLM will use its defaults for unspecified knobs. We recommend listing at least the following knobs.",
+    "sources": [
+      {
+        "file": "generators.rst",
+        "lines": [
+          9,
+          23
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 22,
+    "answer": "**Rate‑limiting parameters in `RFOpenAIAPIModelConfig`** | Parameter | What it controls | Why it’s needed | |-----------|------------------|-----------------| | **`rpm_limit`** | The maximum number of **requests per minute** that can be sent to the OpenAI API. | Used for throttling so the client does not exceed the request‑quota limits imposed by OpenAI. Exceeding those limits would cause API errors or temporary bans. | | **`tpm_limit`** | The maximum number of **tokens per minute** that can be consumed on the OpenAI API. | Also used for throttling, but at the token‑usage level. It prevents the application from surpassing the token‑quota limits for the chosen tier or model, which would likewise trigger rate‑limit errors. | Both parameters are intended to keep your usage within the quotas published by OpenAI (see the rate‑limit page on the OpenAI platform) and to ensure smooth, uninterrupted operation of your RapidFire AI pipelines.",
+    "retrieved_context": "[Source: generators.rst:111-121]\n:param rpm_limit: Rate limit for requests per minute to the OpenAI API. Used for throttling to avoid exceeding Open AI API quotas. Check the rate limit published by Open AI for details on your tier and the latest per-model limits on `this page <https://platform.openai.com/docs/guides/rate-limits>`__.\n  :type rpm_limit: int\n\n  :param tpm_limit: Rate limit for tokens per minute to the OpenAI API. Used for throttling to avoid exceeding API quotas. See the rate limit page above for details.\n  :type tpm_limit: int\n\n  :param rag: An instance of a RapidFire AI RAG pipeline spec. Also read :doc:`the API: RFLangChainRagSpec page </ragspecs>`.\n  :type rag: RFLangChainRagSpec\n\n  :param prompt_manager: An instance of a RapidFire AI PromptManager. Also read :doc:`the API: Prompt Manager and Other Eval Config Knobs page </promptothers>`.\n  :type prompt_manager: PromptManager",
+    "sources": [
+      {
+        "file": "generators.rst",
+        "lines": [
+          111,
+          121
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 23,
+    "answer": "**RFPromptManager selects few‑shot examples by using semantic similarity.** When you give the manager a list of example dictionaries (via the `examples` argument), it compares each incoming input query to those stored examples and picks the ones that are most semantically similar. In this way the prompt that is built for a particular query contains the examples that are most relevant to that query’s content. The selection is performed through the underlying LangChain APIs that RFPromptManager wraps.",
+    "retrieved_context": "[Source: promptothers.rst:4-23]\nRFPromptManager\n------\n\nThis class wraps around some LangChain APIs to manage dynamic few-shot example selection. It provides semantic \nsimilarity-based example selection to construct prompts with the most relevant examples for each input query.\n\nThe individual arguments (knobs) can be :class:`List` valued or :class:`Range` valued in an :class:`RFPromptManager`. \nThat is how you can specify a base set of knob combinations from which a config group can be produced. \nAlso read :doc:`the Multi-Config Specification page</configs>`.\n\n.. py:class:: RFPromptManager\n\n  :param instructions: The main instructions for the prompt that guide the generator's behavior. This sets the overall task description and role for the assistant. Either this or :code:`instructions_file_path` must be provided.\n  :type instructions: str, optional\n\n  :param instructions_file_path: Path to a file containing the instructions. Use this as an alternative to the :code:`instructions` parameter for loading instructions from a file, say, if they are very long.\n  :type instructions_file_path: str, optional\n\n  :param examples: A list of example dictionaries for few-shot learning. Each example should be a dictionary with keys matching the expected input-output format (e.g., \"question\" and \"answer\").\n  :type examples: list[dict[str, str]], optional",
+    "sources": [
+      {
+        "file": "promptothers.rst",
+        "lines": [
+          4,
+          23
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 24,
+    "answer": "**Eval‑config knobs that can be added to the config dictionary (in addition to the required *generator* knob)** | Knob | Type | Description | |------|------|-------------| | **batch_size** | `int` | Number of examples to process in one batch for GPU efficiency (if applicable). | | **preprocess_fn** | `Callable` | User‑provided function that preprocesses a batch of examples. The system supplies the eval config’s `RagSpec` and `PromptManager` as inputs. | | **postprocess_fn** | `Callable`, optional | User‑provided function that post‑processes a batch of examples **and** the generated outputs. The system passes a single config (`cfg`) as input. | | **compute_metrics_fn** | `Callable` | User‑provided evaluation function that computes the evaluation metrics for each batch. | | **accumulate_metrics_fn** | `Callable`, optional | User‑provided function that aggregates algebraic evaluation metrics across batches. If omitted, every metric returned by `compute_metrics_fn` is assumed to be distributive (i.e., can be summed/averaged directly). | | **online_strategy_kwargs** | `dict[str, Any]`, optional | Parameters that control the **online aggregation strategy** used for the evaluation. The dictionary must contain the following keys: <br>• **\"strategy_name\"** (`str`) – Must be one of `\"normal\"`, `\"wilson\"`, or `\"hoeffding\"`. <br>• **\"confidence_level\"** (`float`) – Desired confidence level for confidence intervals on metrics; must be in `[0, 1]`. Default is `0.95`. <br>• **\"use_fpc\"** (`bool`) – Whether to apply finite‑population correction. Default is `True`. | All of the above knobs can also be supplied as **knob‑set generators** (e.g., `List()` for discrete values or `Range()` for continuous values), just like the generator knob itself.",
+    "retrieved_context": "[Source: promptothers.rst:69-100]\nOther Eval Config Knobs\n------\n\nFinally, apart from the Generator, the following knobs can also be included in your eval config dictionary. Each of \nthese can also be a knob set generator, viz., :func:`List()` for a discrete and :func:`Range()` for continuous knobs.\n\nFor more details on the four user-given functions listed below, see :doc:`the API: User-Provided Functions for Run Evals page</evalsfunctions>`.\n\nFor more details on the semantics of the online aggregation strategy arguments listed below, see :doc:`the Online Aggregation for Evals page</onlineagg>`.\n\n\n**batch_size** : int\n\tNumber of examples to process in one batch for GPU efficiency (if applicable)\n\n**preprocess_fn** : Callable\n\tUser-given function to preprocess a batch of examples; an eval config's RagSpec and PromptManager are input by the system\n\n**postprocess_fn** : Callable, optional\n\tUser-given function to postprocess a batch of examples and generations; a single cfg is passed as input by the system\n\n**compute_metrics_fn** : Callable\n\tUser-given evaluation function to compute eval metrics per batch\n\n**accumulate_metrics_fn** : Callable, optional\n\tUser-given evaluation function to aggregate algebraic eval metrics across batches. If this is not given, all metrics provided in :code:`eval_compute_metrics_fn` will be assumed to be distributive by default.\n\n**online_strategy_kwargs** : dict[str, Any], optional\n\tParameters for evals online aggregation strategy. The dictionary must include the following keys:\n\t\n\t* :code:`\"strategy_name\"` (str) - Must be :code:`\"normal\"`, :code:`\"wilson\"`, or :code:`\"hoeffding\"`.\n\t* :code:`\"confidence_level\"` (float) - Confidence level for confidence intervals on metrics. Must be in [0,1]. Default is 0.95 (95%).\n\t* :code:`\"use_fpc\"` (bool) - Whether to apply finite population correction. Default is :code:`True`.",
+    "sources": [
+      {
+        "file": "promptothers.rst",
+        "lines": [
+          69,
+          100
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 25,
+    "answer": "**What the `create_model_fn` must return** - The function **must return a 2‑element tuple**: ```python (model, tokenizer) ``` - **`model`** – an initialized Hugging Face model object that is a subclass of `transformers.PreTrainedModel`. Examples from the documentation include: - `AutoModelForCausalLM` - `AutoModelForSequenceClassification` - `AutoModelForSeq2SeqLM` - `AutoModelForMaskedLM` - (or any custom `PreTrainedModel` you load yourself) - **`tokenizer`** – an initialized tokenizer object that is a subclass of `transformers.PreTrainedTokenizer`. Typical examples are: - `AutoTokenizer` - any other `PreTrainedTokenizer` implementation The function signature in the docs is: ```python def create_model_fn(model_config: Dict[str, Any]) -> Tuple[ transformers.PreTrainedModel, transformers.PreTrainedTokenizer]: ... ``` So the return type is explicitly `Tuple[transformers.PreTrainedModel, transformers.PreTrainedTokenizer]`. --- **When RapidFire AI invokes `create_model_fn`** - The function is called **when a trainer object is created for each run**. - In practice, this happens during the setup phase of an experiment, right before training starts. - The function is passed directly to `run_fit()`; RapidFire AI injects the appropriate `model_config` dictionary (containing all key‑value pairs for that model configuration) and calls the user‑provided `create_model_fn` to obtain the model and tokenizer that the trainer will use. Thus, `create_model_fn` is executed at trainer‑initialisation time for every run, and it must supply the model‑tokenizer tuple that the trainer will train.",
+    "retrieved_context": "[Source: fitfunctions.rst:8-62]\nCreate Model Function\n------\n\nMandatory user-provided function to create HuggingFace model and tokenizer objects based on the  \nmodel type(s) and name(s) given in the :code:`RFModelConfig` and multi-config specification. \nAlso read :doc:`the LoRA and Model Configs page</models>`.\nA model can be imported from the Hugging Face model hub or read from a local checkpoint file. \n\nIt is passed to :func:`run_fit()` directly. Also read :doc:`the Experiment page</experiment>`.\n\nThis function is invoked when a trainer object is created for each run. \n\n\n.. py:function:: create_model_fn(model_config: Dict[str, Any]) -> Tuple[transformers.PreTrainedModel, transformers.PreTrainedTokenizer]\n\n  :param model_config: Dictionary injected by RapidFire AI into this user-defined function with all key-value pairs for one model config output by the config-group generator.\n  :type model_config: Dict[str, Any]\n\n  :return: Tuple containing the initialized Hugging Face model (e.g., ``AutoModelForCausalLM``, ``AutoModelForSequenceClassification``) and tokenizer (e.g., ``AutoTokenizer``, ``PreTrainedTokenizer``) objects\n  :rtype: Tuple[transformers.PreTrainedModel, transformers.PreTrainedTokenizer]\n\n\n**Example:**\n\n.. code-block:: python\n\n\t# From the SFT tutorial notebook\n\tdef sample_create_model(model_config):\n    \t\"\"\"Function to create model object for any given config; must return tuple of (model, tokenizer)\"\"\"\n\t\tfrom transformers import AutoModelForCausalLM, AutoTokenizer, AutoModelForSeq2SeqLM, AutoModelForMaskedLM\n\t\t\n\t\tmodel_name = model_config[\"model_name\"]\n\t\tmodel_type = model_config[\"model_type\"]\n\t\tmodel_kwargs = model_config[\"model_kwargs\"]\n\t\t\n\t\tif model_type == \"causal_lm\":\n\t\t\tmodel = AutoModelForCausalLM.from_pretrained(model_name, **model_kwargs)\n\t\telif model_type == \"seq2seq_lm\":\n\t\t\tmodel = AutoModelForSeq2SeqLM.from_pretrained(model_name, **model_kwargs)\n\t\telif model_type == \"masked_lm\":\n\t\t\tmodel = AutoModelForMaskedLM.from_pretrained(model_name, **model_kwargs)\n\t\telif model_type == \"custom\":\n            # Handle custom model loading logic, e.g., loading your own checkpoints\n            # model = ... \n\t\t\tpass\n\t\telse:\n\t\t\t# Default to causal LM\n\t\t\tmodel = AutoModelForCausalLM.from_pretrained(model_name, **model_kwargs)\n\n\t\ttokenizer = AutoTokenizer.from_pretrained(model_name)\n\n\t\treturn (model,tokenizer)",
+    "sources": [
+      {
+        "file": "fitfunctions.rst",
+        "lines": [
+          8,
+          62
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 26,
+    "answer": "**How reward functions are used in RapidFire AI for GRPO training** * **Purpose** – GRPO (Generalized Reinforcement‑Learning‑Based Policy Optimization) requires a numeric reward for every model‑generated completion. RapidFire AI lets you supply one or more *user‑defined* reward functions that compute those scores. * **Configuration** – * Each reward function is a normal Python callable. * You give the trainer a list of these callables via the `reward_funcs` argument of `RFModelConfig`. * You can create several different lists (different subsets of functions) and pass **all** of them as a single `List` to `RFModelConfig` to build a *multi‑config* specification. * **Execution** – During training the underlying 🤗 Transformers `Trainer` generates completions for a batch of prompts, then immediately calls every reward function you supplied. The function receives the data for that batch, computes a float reward for each completion, and returns a list of rewards. The trainer then uses those rewards as the signal for the GRPO update step. * **Dynamic behavior** – Because the trainer’s current state is also passed in, reward functions can be made *dynamic* (e.g., curriculum learning) by adjusting rewards based on training progress. --- **Arguments that TRL injects into a reward function** ```python def reward_function( prompts, completions, completions_ids, trainer_state, **kwargs ) -> List[float]: ``` | Argument | Type | Meaning | |----------|------|---------| | **prompts** | `List[str]` or `List[List[Dict[str, str]]]` | The list of input prompts that were fed to the model to produce the completions. | | **completions** | `List[str]` or `List",
+    "retrieved_context": "[Source: fitfunctions.rst:157-183]\nReward Functions\n------\n\nUser-provided reward function(s) needed for GRPO. You can create as many reward functions as you \nlike with custom names.\n\nA list of such functions is passed to the :code:`reward_funcs` argument of :class:`RFModelConfig`. \nAlso read: :doc:`the LoRA and Model Configs page</models>`.\nYou can create multiple variants of this list with different subsets of functions and pass them \nall as a single :code:`List` to your :class:`RFModelConfig` to create a multi-config specification.\n\nThese functions are invoked by the underlying HF trainer on the generated outputs on the fly.\n\n.. py:function:: reward_function(prompts, completions, completions_ids, trainer_state, **kwargs) -> List[float]\n\n\t:param prompts: List of input prompts that produced the completions.\n\t:type prompts: List[str] | List[List[Dict[str, str]]]\n\n\t:param completions: List of generated completions corresponding to above prompts.\n\t:type completions: List[str] | List[List[Dict[str, str]]]\n\n\t:param completions_ids: List of tokenized completions (token IDs) corresponding to each completion.\n\t:type completions_ids: List[List[int]]\n\n\t:param trainer_state: Current state of the trainer. Useful for implementing dynamic reward functions like curriculum learning where rewards adjust based on training progress.\n\t:type trainer_state: transformers.TrainerState",
+    "sources": [
+      {
+        "file": "fitfunctions.rst",
+        "lines": [
+          157,
+          183
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 27,
+    "answer": "The provided context only describes `RFModelConfig` and its general purpose; it does not contain any information about `RFSFTConfig` or the specific training‑related arguments it supports, nor does it explain how it relates to HuggingFace TRL. Therefore, I can’t answer the question based on the given material.",
+    "retrieved_context": "[Source: models.rst:71-92]\nRFModelConfig \n------\n\nThis is a core class in the RapidFire AI API that abstracts multiple Hugging Face APIs under the \nhood to simplify and unify all model-related specifications. In particular, it unifies model \nloading, training configurations, and LoRA settings into one class. \n\nIt gives you flexibility to try out variations of LoRA adapter structures, training arguments for \nmultiple control flows (SFT, DPO, and GRPO), formatting and metrics functions, and generation specifics. \n\nSome of the arguments (knobs) here can also be :class:`List` valued or :class:`Range` valued depending \non its data type, as explained below. All this helps form the base set of knob combinations from which \na config group can be produced. Also read :doc:`the Multi-Config Specification page</configs>`.\n\n.. py:class:: RFModelConfig\n\n  :param model_name: Model identifier for use with Hugging Face's :code:`AutoModel.from_pretrained()`. Can be a Hugging Face model hub name (e.g., ``\"Qwen/Qwen2.5-7B-Instruct\"``) or local path to a checkpoint.\n  :type model_name: str\n\n  :param tokenizer: Hugging Face Tokenizer identifier, typically same as :code:`model_name` string but can be different.\n  :type tokenizer: str, optional",
+    "sources": [
+      {
+        "file": "models.rst",
+        "lines": [
+          71,
+          92
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 28,
+    "answer": "The provided documentation only describes **RFDPOConfig**. It explains that RFDPOConfig is a wrapper around Hugging Face’s `DPOConfig`, with the key distinction that its arguments (knobs) can be given as `List` or `Range` values to enable multi‑config specifications. Apart from this multi‑config capability, it preserves the semantics of the underlying DPO trainer. There is no information in the retrieved context about **RFGRPOConfig**—its definition, purpose, or how it differs from RFDPOConfig. Therefore, based solely on the available documentation, I cannot describe the differences between RFDPOConfig and RFGRPOConfig.",
+    "retrieved_context": "[Source: trainers.rst:102-171]\nRFDPOConfig\n------\n\nThis is a wrapper around :class:`DPOConfig` in HF TRL. \nThe full signature and list of arguments are available on `this page \n<https://huggingface.co/docs/trl/dpo_trainer#trl.DPOConfig>`__.\n\nAgain, the only difference here is that the individual arguments (knobs) can be :class:`List` \nvalued or :class:`Range` valued in :class:`RFDPOConfig`. \nThat is how you can specify a base set of knob combinations from which a config group can \nbe produced. Also read :doc:`the Multi-Config Specification page</configs>`.\nOther than the multi-config specification, this class preserves all semantics of \nHugging Face's DPO trainer under the hood. \n\n\n**Example:**\n\n.. code-block:: python\n\n\t# Based on the DPO tutorial notebook; one knob has list of values\n\tbase_dpo_config = RFDPOConfig(\n\t\tmodel_adapter_name=\"default\",\n\t\tref_adapter_name=\"reference\",\n\t\tforce_use_ref_model=False, \n\t\tloss_type=\"sigmoid\",\n\t\tbeta=List([0.1,0.001]), \n\t\tmax_prompt_length=1024,\n\t\tmax_completion_length=1024,\n\t\tmax_length=2048, \n\t\tper_device_train_batch_size=2,\n\t\tgradient_accumulation_steps=4,\n\t\tlearning_rate=5e-6, \n\t\twarmup_ratio=0.1,\n\t\tweight_decay=0,\n\t\tlr_scheduler_type=\"linear\",\n\t\toptim=\"adamw_8bit\",\n\t\tnum_train_epochs=1, \n\t\tlogging_strategy=\"steps\",\n\t\tlogging_steps=1,\n\t\tbf16=True,\n\t\tsave_strategy=\"epoch\",\n\t)\n\n\nJust like for SFT, you can specify an FSDP configuration for DPO too for larger LLMs that need cross-GPU partitioning (within a machine).\n\n**Example:**\n\n.. code-block:: python\n\n\t# From the DPO FSDP Lite notebook\n\tbase_dpo_config_lite = RFDPOConfig(\n\t\t...\n\t\tfsdp=\"full_shard auto_wrap\",\n\t\tfsdp_config={\n\t\t\t\"backward_prefetch\": \"backward_pre\",\n\t\t\t\"forward_prefetch\": True,\n\t\t\t\"use_orig_params\": False,\n\t\t\t\"cpu_ram_efficient_loading\": True,\n\t\t\t\"offload_params\": False,\n\t\t\t\"sync_module_states\": True,\n\t\t\t\"min_num_params\": 1000000,\n\t\t\t\"limit_all_gathers\": True,\n\t\t\t\"sharding_strategy\": \"FULL_SHARD\",\n\t\t\t\"auto_wrap_policy\": \"TRANSFORMER_BASED_WRAP\",\n\t\t\t\"activation_checkpointing\":False\n\t\t}\n\t)",
+    "sources": [
+      {
+        "file": "trainers.rst",
+        "lines": [
+          102,
+          171
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 29,
+    "answer": "**Leaf config** - In RapidFire AI a *config dictionary* is a mapping of knobs (hyper‑parameters) to their values. - Each knob can be given either a single value (a **singleton**) or a collection of values (a **list** or **range**). - When a config dictionary contains set‑valued knobs, it is handed to a *config‑group generator* which expands the combinations of those values. - **Leaf config** – the term used for **one single combination of knob values** that results from that expansion. In other words, a leaf config is a fully‑specified training configuration where every knob has a concrete (non‑set) value. **Relation to runs** - RapidFire AI creates **one run for each leaf config**. - The concrete values of the leaf config are supplied to the user’s model‑creation function via the `model_config` argument of `create_model_fn()`. Thus, a leaf config is the atomic unit of configuration that drives an individual training run.",
+    "retrieved_context": "[Source: glossary.rst:15-27]\nConfig Dictionary\n-----\n\nA dictionary of key-value pairs that specify a full model training configuration. \nA knob's value can be a singleton or set-valued (:class:`List` or :class:`Range`). \nA dictionary with set-valued knobs be fed to a config-group generator method. \nA single combination of knob values in this dictionary is called a \"leaf\" config. \nRapidFire AI instantiates one run per leaf config, and its values are injected via the \n:code:`model_config` argument to your :func:`create_model_fn()` function.\n\nRead more here: :doc:`API: Multi-Config Specification</configs>`.",
+    "sources": [
+      {
+        "file": "glossary.rst",
+        "lines": [
+          15,
+          27
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 30,
+    "answer": "The main **Experiments** page of the RapidFire AI MLflow‑fork dashboard contains four tabs: 1. **Table** – shows a tabular view of all runs (each run = one model with a specific set of config knob values). 2. **Chart** – provides visual charting of the experiment data. 3. **Experiment Log** – displays the log information for the experiment. 4. **Interactive Control (IC) Log** – shows the log for the Interactive Control component. These are the four tabs available on the Experiments page.",
+    "retrieved_context": "[Source: dashboard.rst:34-57]\nTabs in the Dashboard\n-----\n\nThe main \"Experiments\" page on the dashboard has 4 main tabs: \n\n* Table\n\n* Chart\n\n* Experiment Log\n\n* Interactive Control (IC) Log\n\n\nThe screenshot below shows the \"Table\" view of an experiment with all its runs. \nEach run represents one model with one set of config knob values, which is standard dashboard semantics.\n\n\n.. raw:: html\n\n    <img src=\"_static/mlflow-1-table.png\" alt=\"Table view of runs metadata\" \n         style=\"cursor: zoom-in; max-width: 100%;\" onclick=\"this.requestFullscreen()\">",
+    "sources": [
+      {
+        "file": "dashboard.rst",
+        "lines": [
+          34,
+          57
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 31,
+    "answer": "If you start to run out of disk space while trying out many different LLMs, the documentation recommends a two‑step cleanup: 1. **Delete the Hugging Face cache** * Remove the **`.cache`** directory in your home folder. * This folder holds the base model files that Hugging Face downloads for each experiment. * Because each experiment re‑uses the same base models, the cached copies are not needed across runs, so deleting the folder is safe. 2. **Trim your experiment artifacts** * Examine the files that your runs have produced (checkpoints, logs, output data, etc.). * Delete any unneeded files **or** move them to another location or remote storage to free up additional space. *Additional note:* When you work with LoRA adapters, RapidFire AI only stores the trained adapters in the run checkpoints—not the full base models—so the cache cleanup is the primary source of space recovery.",
+    "retrieved_context": "[Source: issues.rst:42-55]\nRecovering Storage Space\n-------\n\nIf you run out of storage space on your machine due to experimenting with lots of LLMs, we \nrecommend clearing out the \".cache\" folder on your home directory that is created by \nHugging Face to import the base models. \nOne experiment's imported models are not needed for another; so, it is safe to delete them.\n\nIf you want to reclaim even more space, look at the artifacts from your experiments and \neither delete some of the files or move them to other/remote storage. \nNote that when you use LoRA adapters, RapidFire AI saves only the trained adapters in the \ncheckpoints of the runs, not the base models.",
+    "sources": [
+      {
+        "file": "issues.rst",
+        "lines": [
+          42,
+          55
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 32,
+    "answer": "**Dataset used** - The tutorial fine‑tunes on the **“Bitext customer support”** dataset (available on Hugging Face). **Number of training examples** - It uses a **sample of 5,000 training examples**. - For evaluation, a separate set of **200 examples** is used (mentioned for completeness). **Base models compared** - The retrieved context does **not specify which base models are compared** in the tutorial.",
+    "retrieved_context": "[Source: sft.rst:16-28]\nTask, Dataset, and Prompt\n-------\n\nThis tutorial shows Supervised Fine-Tuning (SFT) for creating a customer support Q&A chatbot.\n\nIt uses the \"Bitext customer support\" dataset; \n`see its details on Hugging Face <https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset>`__. \nWe use a sample of 5,000 training examples and 200 evaluation examples for tractable demo runtimes.\n\nThe prompt format includes a system message defining the assistant as \"helpful and friendly customer \nsupport\" with user instructions and assistant responses",
+    "sources": [
+      {
+        "file": "sft.rst",
+        "lines": [
+          16,
+          28
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 33,
+    "answer": "**The DPO tutorial experiments four distinct training configurations.** For each configuration the documentation notes the type of loss that is used (or, for one case, does not name a specific loss function). | # | Configuration | Loss function(s) described in the tutorial | |---|---------------|--------------------------------------------| | 1 | **Basic Bradley‑Terry** | *Standard sigmoid loss* (the classic Bradley‑Terry / DPO loss). | | 2 | **High divergence** | The tutorial does not explicitly name a loss function for this setup; it only mentions that it uses a high‑capacity LoRA (rank 128) and a **small β** to push the fine‑tuned model to diverge from the reference model. | | 3 | **Robust loss** | *Robust loss type* together with **label smoothing** to make the training tolerant to noisy preference data. | | 4 | **Combined loss** | A **weighted combination** of three losses: <br>• Sigmoid loss (the standard DPO loss) <br>• BCO‑pair loss <br>• SFT (Supervised Fine‑Tuning) loss | All four configurations share the same QLoRA quantization settings (same target modules, 4‑bit quantization) and differ only in the LoRA capacity, β value, and the loss formulation listed above.",
+    "retrieved_context": "[Source: dpo.rst:32-47]\nModel, Adapter, and Trainer Knobs\n-------\n\nWe use the Mistral-7B-Instruct-v0.3 base model fine-tuned with 4-bit quantization (QLoRA).\n\nThere are 4 different DPO training configurations exploring various loss functions and hyperparameters:\n\n* Basic Bradley-Terry: Standard sigmoid loss with medium capacity LoRA (rank 64) and large beta.\n* High divergence: High capacity LoRA (rank 128) with small beta to encourage divergence from reference model.\n* Robust loss: Uses robust loss type with label smoothing to handle noisy preference data.\n* Combined loss: Weighted combination of sigmoid, BCO pair, and SFT losses.\n\nAll configurations use QLoRA with the same target modules and are launched with a simple grid search, \ntotaling 4 combinations.\n\nThe lite version simply uses a smaller LoRA rank of 16 and a subset of 3 configs from the above list.",
+    "sources": [
+      {
+        "file": "dpo.rst",
+        "lines": [
+          32,
+          47
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 34,
+    "answer": "The retrieved excerpt does not list the five reward functions or describe what each one rewards, so I can’t provide that information from the given context.",
+    "retrieved_context": "[Source: grpo.rst:14-27]\nTask, Dataset, and Prompt\n-------\n\nThis tutorial shows Group Relative Policy Optimization (GRPO) to improve mathematical reasoning capabilities. \nGRPO is an RL approach that uses multiple reward functions to provide richer training signals.\n\nIt uses the GSM8K mathematical reasoning dataset;\n`see its details on Hugging Face <https://huggingface.co/datasets/openai/gsm8k>`__.\nWe use a sample of 500 training examples and 100 evaluation examples for tractable demo runtimes.\n\nThe prompt format includes a system message instructing the model to respond with structured reasoning\nand answer tags, encouraging step-by-step mathematical problem solving with clear formatting.",
+    "sources": [
+      {
+        "file": "grpo.rst",
+        "lines": [
+          14,
+          27
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 35,
+    "answer": "The retrieved excerpt only describes the overall purpose of the SciFact tutorial (using Retrieval‑Augmented Generation to verify scientific claims with the SciFact dataset) and mentions the prompt format (system instructions, retrieved evidence titles, and the claim). It does not list the specific RAG components (e.g., retriever type, generator model) or any configuration knobs (e.g., number of retrieved documents, temperature, top‑k, etc.) used in the tutorial. Therefore, the necessary details are not present in the provided context.",
+    "retrieved_context": "[Source: rag_scifact.rst:11-23]\nTask, Dataset, and Prompt\n-------\n\nThis tutorial shows Retrieval-Augmented Generation (RAG) for verifying scientific claims against evidence.\n\nIt uses the \"SciFact\" dataset from the BEIR benchmark; \n`see its details here <https://github.com/allenai/scifact>`__. \nThe dataset contains scientific claims that must be labeled as SUPPORT, CONTRADICT, or NOINFO based on retrieved evidence.\n\nThe prompt format includes system instructions defining the verification task with an example, \nretrieved evidence documents with titles, and the scientific claim to verify.",
+    "sources": [
+      {
+        "file": "rag_scifact.rst",
+        "lines": [
+          11,
+          23
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 36,
+    "answer": "**Configuration of the few‑shot prompting pipeline in the GSM8K tutorial** | Component | How it is set up | |-----------|-----------------| | **Example selection method** | Semantic‑similarity based selection using the *sentence‑transformers/all‑MiniLM‑L6‑v2* embeddings. | | **Example pool** | A fixed pool of **10 hand‑crafted examples** that cover a diverse set of problem types. | | **Few‑shot “k” values** | Two values are tried: **3** examples per prompt and **5** examples per prompt. | | **Prompt template** | A *chain‑of‑thought* style template that asks the model to reason step‑by‑step and to place the final answer after the marker **“####”**. | | **Other knobs** | All other configuration knobs (e.g., temperature, max tokens, etc.) are kept constant across runs. | **Total number of configuration combinations** The tutorial runs two generator models (gpt‑5‑mini and gpt‑4o). Only the first model (gpt‑5‑mini) has two reasoning‑effort levels (medium and high); the second model has a single level. Combining these with the two few‑shot k values yields: - For gpt‑4o: 1 generator × 1 reasoning level × 2 k‑values = **2** configs - For gpt‑5‑mini: 1 generator × 2 reasoning levels × 2 k‑values = **4** configs **Total = 2 + 4 = 6 configuration combinations** (expressed as 1 × 1 × 2 + 1 × 2 × 2 = 6).",
+    "retrieved_context": "[Source: rag_gsm8k.rst:24-39]\nModel, Few-Shot Selection, and Configuration Knobs\n-------\n\nWe compare 2 generator models via OpenAI API: gpt-5-mini and gpt-4o.\n\nThere are 2 different reasoning effort levels for the first model only: medium and high.\n\nThe few-shot prompting pipeline uses:\n\n- **Example Selection**: Semantic similarity-based selection using sentence-transformers/all-MiniLM-L6-v2 embeddings.\n- **Example Pool**: 10 hand-crafted examples covering diverse problem types.\n- **Few-Shot k Values**: 2 different values: 3 and 5 examples per prompt.\n- **Prompt Template**: Chain-of-thought style with step-by-step reasoning and final answer after \"####\".\n\nAll other knobs are fixed across all configs. Thus, there are a total of 6 combinations launched \nwith a union of two grids across generator, reasoning effort levels, and few-shot k values: 1 x 1 x 2 + 1 x 2 x 2 = 6.",
+    "sources": [
+      {
+        "file": "rag_gsm8k.rst",
+        "lines": [
+          24,
+          39
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 37,
+    "answer": "**RapidFire AI** is an AI‑experiment execution framework. It turns the traditionally slow, sequential process of customizing large‑language‑model (LLM) pipelines into fast, intelligent workflows by providing: * **Hyper‑parallelized execution** – runs many experiments at once across multiple cores/GPUs. * **Dynamic real‑time experiment control** – lets you adjust runs while they are in flight. * **Automatic backend optimization** – the system tunes the execution environment for you. The key architectural feature of RapidFire AI is that it creates a **live three‑way communication channel** among: 1. **The IDE** – where you launch and code your experiment. 2. **A metrics display/control dashboard** – shows real‑time metrics and lets you interact with runs (stop, resume, clone, modify, etc.). 3. **A multi‑core/multi‑GPU execution backend** – performs the actual heavy‑weight computation. These three components stay synchronized in real time, enabling rapid, interactive experimentation.",
+    "retrieved_context": "[Source: overview.rst:1-53]\nOverview of RapidFire AI Package\n==============\n\nRapidFire AI is a new AI experiment execution framework that transforms your LLM pipeline customization \nfrom slow, sequential processes into rapid, intelligent workflows with hyperparallelized execution, \ndynamic real-time experiment control, and automatic backend optimization.\n\nFor *RAG and context engineering evals*, start here: :doc:`Install and Get Started: RAG and Context Engineering</walkthroughrag>`.\n\nFor *SFT and RFT/post-training workflows*, start here: :doc:`Install and Get Started: SFT/RFT</walkthroughft>`.\n\n\nRapidFire AI is the first system of its kind to establish live three-way communication between the IDE\nwhere the experiment is launched, a metrics display/control dashboard, and a multi-core/multi-GPU execution backend.\n\n.. image:: /images/rf-usage.png\n   :width: 800px\n\nJust pip install the :code:`rapidfireai` OSS package. It works on a CPU-only machine, a single-GPU machine, \nor a multi-GPU machine. Note that for RAG/context engineering with only closed model APIs, GPUs are not needed. \n\nLaunch the server from the command line. Then import it as any other python package in your notebook/script. \nUse our API to define and launch the configs to compare in one go. \n\nMetrics plots are automatically visualized in the ML metrics dashboard (for SFT/RFT only for now) or shown in an \nin-notebook take (for RAG/context eng. only for now). \nThe Interactive Control (IC) ops panel lets you dynamically control runs in flight: stop, resume, clone, and modify them as you wish.\n\nCheck out :doc:`the step-by-step walkthrough page</walkthrough>` and watch the usage video for details.\n\n\n\nTo learn more about the *adaptive execution engine* that differentiates RapidFire AI, powers its hyperparallelized \nexecution, and enable IC Ops on running configs, :doc:`check out this page</difference>`.\n\n\n\n.. toctree::\n   :hidden:\n\n   walkthrough\n   difference\n   onlineagg\n   troubleshooting\n   experiment\n   configs\n   sftrft\n   ragcontexteng\n   tutorials\n   dashboard\n   icops\n   issues\n   glossary",
+    "sources": [
+      {
+        "file": "overview.rst",
+        "lines": [
+          1,
+          53
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 38,
+    "answer": "**The three RAG / context‑engineering tutorials and the workflow each illustrates** | Tutorial (use‑case) | Demonstrated workflow type | |---------------------|----------------------------| | **FiQA RAG Q&A chatbot** | **All‑local model** – the entire retrieval‑augmented generation pipeline runs on a model that is hosted locally (no external API calls). | | **SciFact RAG for scientific claim verification** | **All‑OpenAI** – the pipeline relies entirely on OpenAI services (e.g., GPT‑4/ChatGPT) for both retrieval and generation. | | **GSM8K few‑shot / context‑engineering for math reasoning** | **Hybrid workflow** – it combines local components (e.g., a local retriever or prompt‑engineering steps) with OpenAI model calls, showing a mixed (hybrid) approach. | These three examples cover the three major workflow patterns that RapidFire AI supports for Retrieval‑Augmented Generation and context engineering.",
+    "retrieved_context": "[Source: tutorials.rst:8-26]\nFor RAG and Context Engineering\n------\n\nWe have one use case example each for an all-local model, all-OpenAI, and a hybrid workflow: \nFiQA RAG Q&A chatbot, SciFact RAG for scientific claim verification, and \nGSM8K few-shot/context engineering for math reasoning, respectively.\nThis set will expand over time to more examples based on community inputs.\n\nYou can also check out `RapidFire AI RAG on Google Colab <https://tinyurl.com/rapidfireai-rag-colab>`_ instead of your own machine; \nit showcases a simplified FiQA RAG Q&A chatbot use case.\n\n\n.. toctree::\n\n   rag_fiqa\n   rag_gsm8k\n   rag_scifact",
+    "sources": [
+      {
+        "file": "tutorials.rst",
+        "lines": [
+          8,
+          26
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 39,
+    "answer": "**Installing and initializing RapidFire AI for fine‑tuning** 1. **Make sure you are on Python 3.12** ```bash python3 --version # must show 3.12.x ``` 2. **Create a virtual environment** (the examples use a folder called `.venv`): ```bash python3 -m venv .venv source .venv/bin/activate ``` 3. **Install the RapidFire AI package (which bundles all required dependencies)**: ```bash pip install rapidfireai ``` 4. **Verify the installation** – the command should print the current version (e.g. 0.14.0): ```bash rapidfireai --version # Expected output: RapidFire AI 0.14.0 ``` At this point RapidFire AI is installed and ready to be used in the fine‑tuning notebooks or scripts. --- **Accessing gated Hugging Face models** The tutorial notebooks use gated Llama and Mistral models. To load them you must authenticate with a Hugging Face (HF) token that has been granted access. You have two possible paths: | Option | What to do | |--------|------------| | **A. Use a non‑gated model** | In the notebook change the `model_name` variable to any public model on Hugging Face. Then continue with the normal RapidFire AI workflow (no extra steps needed). | | **B. Obtain access to the gated models** | Follow the steps below. | **Steps for option B (gated‑model access)** 1. **Create a Hugging Face security token** (if you don’t already have one). Instructions are at <https://huggingface.co/docs/hub/en/security-tokens>. 2. **Request access on each gated model’s page** (approval may take a few hours, especially for the Llama models): - `mistralai/Mistral-7B-Instruct-v0.3` – <https://huggingface.co/mistralai/Mistr",
+    "retrieved_context": "[Source: walkthroughft.rst:30-80]\nStep 1: Install dependencies and package\n-----------------------\n\nObtain the RapidFire AI OSS package from pypi (includes all dependencies) and ensure it is installed correctly.\n\n.. important::\n\n  Requires Python 3.12+. Ensure that ``python3`` resolves to Python 3.12 before creating the venv.\n\n.. code-block:: bash\n\n   python3 --version  # must be 3.12.x\n   python3 -m venv .venv\n   source .venv/bin/activate\n\n   pip install rapidfireai\n\n   rapidfireai --version\n   # Verify it prints the following:\n   # RapidFire AI 0.14.0\n\nProvide your Hugging Face account token to access the gated Llama and Mistral models \nshowcased in the tutorial notebooks. \nIf you do not have such a token, you have two options:\n\n* Switch the :code:`model_name` in the tutorial notebook to a non-gated model from Hugging Face. Then proceed to Step 2.\n\n* Create a Hugging Face token `as explained here <https://huggingface.co/docs/hub/en/security-tokens>`_. Then request access on the following gated models' Hugging Face pages:\n\n  * `mistralai/Mistral-7B-Instruct-v0.3 <https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3>`_\n  * `meta-llama/Llama-3.1-8B-Instruct <https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct>`_\n  * `meta-llama/Llama-3.2-1B-Instruct <https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct>`_\n  \n  Headsup: the approval for the Llama models may take a few hours. Then provide your HF token in the same venv.\n\n.. code-block:: bash\n\n   source .venv/bin/activate\n   pip install \"huggingface-hub[cli]\"\n\n   # Replace YOUR_TOKEN with your actual HF token\n   # https://huggingface.co/docs/hub/en/security-tokens\n   hf auth login --token YOUR_TOKEN\n\n   # Due to current issue: https://github.com/huggingface/xet-core/issues/527\n   pip uninstall -y hf-xet\n\n\nFeel free to ask us on Discord if you need any help with accessing gated Hugging Face models. Unfortunately, we are not allowed to provide a publicly visible token here for your use due to Hugging Face's policies.",
+    "sources": [
+      {
+        "file": "walkthroughft.rst",
+        "lines": [
+          30,
+          80
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 40,
+    "answer": "**What the `postprocess_fn` does** - It is an **optional, user‑provided function** that receives a whole batch of data (the original examples plus the model’s generated outputs) and returns a **post‑processed version of that batch**. - The function can: * **Extract or restructure information** from the raw generated text (e.g., pull out a label, parse a JSON block, etc.). * **Add new fields** such as ground‑truth documents, labels, or any other auxiliary data that the downstream metric calculations need. * **Modify existing fields** or otherwise transform the batch so that the metrics see the data in the exact form required. The signature is: ```python def postprocess_fn(batch: dict[str, list]) -> dict[str, list]: ... ``` - **Input (`batch`)** – a dictionary where each key maps to a list of values for the current batch; it always contains the generated texts under the reserved key `\"generated_text\"`. - **Output** – a dictionary (same shape) that may contain new keys or altered values, which will be used for metric computation. **When it is invoked** - During the **evaluation loop** of the `run_evals` pipeline, **once per batch**. - The order of operations for each batch is: 1. Load the batch of examples. 2. **Generate** model outputs. 3. **Call `postprocess_fn`** on the batch (including the generated outputs). 4. Compute the evaluation **metrics** on the post‑processed batch. Thus, `postprocess_fn` runs **after generation and before any metric calculation** for every batch processed by the evaluation pipeline.",
+    "retrieved_context": "[Source: evalsfunctions.rst:161-216]\nPostprocess Function\n--------------------\n\nOptional user-provided function to postprocess a batch of examples and their respective generated outputs, \nwhich is injected into this function by the system. \nThis is useful for, say, extracting structured information from generations, adding ground truth data, \nor performing any transformations needed before computing metrics.\n\nIt is invoked for each batch during the evaluation process after generation and before metric computation.\nPass it directly to the :code:`postprocess_fn` key in your eval config dictionary.\n\n\n.. py:function:: postprocess_fn(batch: dict[str, list]) -> dict[str, list]\n\n   :param batch: Dictionary containing a batch of examples, including their respective generated outputs under the reserved key :code:`\"generated_text\"`.\n   :type batch: dict[str, list]\n\n   :return: Dictionary containing the postprocessed batch with any new or modified keys\n   :rtype: dict[str, list]\n\n\n**Examples:**\n\n.. code-block:: python\n\n    # Example 1 from FiQA use case: Adding ground truth documents for retrieval evaluation\n    def sample_postprocess_fn(batch: dict[str, list]) -> dict[str, list]:\n        \"\"\"Function to postprocess outputs produced by generator model\"\"\"\n\n        batch[\"ground_truth_documents\"] = [\n            qrels[qrels[\"query_id\"] == query_id][\"corpus_id\"].tolist()\n            for query_id in batch[\"query_id\"]\n        ]\n        return batch\n\n.. code-block:: python\n\n    # Example 2 from SciFact use case: Extracting structured answers from generated text\n    def extract_solution(answer):\n\t\tsolution = re.search(r\"####\\s*(SUPPORT|CONTRADICT|NOINFO)\", answer, re.IGNORECASE)\n\t\tif solution is None:\n\t\t\treturn \"INVALID\"\n\t\treturn solution.group(1).upper()\n\n    def sample_postprocess_fn(batch: dict[str, list]) -> dict[str, list]:\n\t\t\"\"\"Function to postprocess outputs produced by generator model\"\"\"\n\n\t\tbatch[\"ground_truth_documents\"] = [\n\t\t\tqrels[qrels[\"query_id\"] == query_id][\"corpus_id\"].tolist()\n\t\t\tfor query_id in batch[\"query_id\"]\n\t\t]\n\t\tbatch[\"answer\"] = [extract_solution(answer) for answer in batch[\"generated_text\"]]\n\t\treturn batch",
+    "sources": [
+      {
+        "file": "evalsfunctions.rst",
+        "lines": [
+          161,
+          216
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 41,
+    "answer": "RapidFire AI explains that simply down‑sampling the evaluation set cannot give you the same reliability, convenience, and speed that its **online aggregation** method provides. The key shortcomings of down‑sampling, as laid out in the documentation, are: | Issue with down‑sampling | Why it matters | |--------------------------|----------------| | **Fixed sample size must be chosen in advance** | You have to decide how many examples to keep before you even look at the data. When your evaluation metrics show high variance across examples, picking a size that yields a trustworthy estimate is difficult. | | **Point estimates lack confidence intervals** | A single down‑sampled estimate gives no sense of statistical uncertainty. Without confidence intervals you can be falsely confident that the result is accurate. | | **Manual resampling is labor‑intensive** | If you want to mitigate the above problems you would need to repeatedly create new down‑sampled files and re‑run evaluations. This “manual grunt work” quickly becomes cumbersome. | | **No built‑in support for IC Ops or automated parallelization** | Down‑sampling does not give you the power of RapidFire AI’s **IC Ops** (incremental computation operators) that automatically parallelize work and let you experiment with new configurations on the fly. To get similar capabilities you would have to re‑implement them yourself. | Because of these disadvantages, RapidFire AI’s online aggregation approach—combined with IC Ops—**avoids all of the above**: * It continuously aggregates results as data streams in, so you never need to pre‑select a sample size. * It produces statistically sound estimates with confidence intervals. * It eliminates the need for manual juggling of separate down‑sample files. * It leverages automated parallel execution, letting you try new configurations instantly. The documentation also notes that online aggregation is **complementary** to down‑sampling, meaning you can still use both techniques together for even lower runtimes or costs, but the core argument is that down‑sampling alone cannot match the statistical rigor, ease of use, and parallel execution benefits that RapidFire AI’s online aggregation provides.",
+    "retrieved_context": "[Source: onlineagg.rst:227-245]\nWhy Not Just Downsample?\n------------------------\n\nOne might wonder why downsampling the eval set does not suffice here. \n:doc:`As also explained on this page</difference>`, downsampling alone has \nsignificant disadvantages compared to the approach offered by RapidFire AI. \n\nFirst, you have to decide a downsample size upfront, which is not trivial if your\neval metrics have high variance across examples. Point estimates without confidence \nintervals can give false confidence in a sample. You can resample manually \nover and over, but that adds manual grunt work of juggling separate samples/files. \nFinally, downsampling alone does not offer you the power of IC Ops and automated \nparallelization to try new configs on the fly--you'd have reimplement those manually.\n\nRapidFire AI's online aggregation approach with IC Ops avoids all the above issues,\nwhile also being **complementary** to downsampling, i.e., you can use both in \nconjunction for even lower runtimes/costs.",
+    "sources": [
+      {
+        "file": "onlineagg.rst",
+        "lines": [
+          227,
+          245
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 42,
+    "answer": "**GPU requirements for the SFT FSDP tutorial (by model size)** | Tutorial / Model size | Minimum GPU count & type | Equivalent total HBM memory | |-----------------------|--------------------------|-----------------------------| | **FSDP Lite** – *TinyLlama‑1.1B‑Chat‑v1.0* (≈ 1 B parameters) | **2 × A10** GPUs (or equivalent) | **48 GB** total HBM | | **FSDP Regular** – *Qwen3‑32B* (≈ 32 B parameters) | **4 × A10** GPUs (or equivalent) | **96 GB** total HBM | | **FSDP Large** – *Llama‑3‑70B‑Instruct* (≈ 70 B parameters) | **8 × A10** GPUs (or equivalent) | **192 GB** total HBM | **Additional recommendation** Although the notebooks can run on the relatively inexpensive A10 GPUs listed above, the documentation strongly recommends using **A100s or later GPUs with NVLink** for “reasonable runtimes.” This recommendation applies to all three model‑size tiers.",
+    "retrieved_context": "[Source: sft.rst:42-57]\nMulti-GPU Model Partitioning with FSDP\n-------\n\nRapidFire AI supports automated large model partitioning across GPUs (on the same machine) via PyTorch's native FSDP. \nProvide the relevant FSDP deatils in a config knob, optionally along with the number of GPUs to use for that run. \nThe following notebooks showcase the use of FSDP for SFT with the corresponding LLMs:\n\n* FSDP Lite with base model TinyLlama-1.1B-Chat-v1.0. Needs at least 2x A10 GPUs or equivalent (48 GB total HBM) to work. `View on GitHub <https://github.com/RapidFireAI/rapidfireai/blob/main/tutorial_notebooks/fine-tuning/rf-tutorial-sft-chatqa-fsdp-lite.ipynb>`__\n\n* FSDP Regular with base model Qwen3-32B. Needs at least 4x A10 GPUs or equivalent (96 GB total HBM) to work. `View on GitHub <https://github.com/RapidFireAI/rapidfireai/blob/main/tutorial_notebooks/fine-tuning/rf-tutorial-sft-chatqa.ipynb>`__\n\n* FSDP Large with base model Llama-3-70B-Instruct. Needs at least 8x A10 GPUs or equivalent (192 GB total HBM) to work. `View on GitHub <https://github.com/RapidFireAI/rapidfireai/blob/main/tutorial_notebooks/fine-tuning/rf-tutorial-sft-chatqa-fsdp-large.ipynb>`__\n\n.. important::\n  Although the above FSDP tutorial notebooks can work on cheap A10 GPUs, we highly recommend using at least A100s or later GPUs with NVLink support for reasonable runtimes.",
+    "sources": [
+      {
+        "file": "sft.rst",
+        "lines": [
+          42,
+          57
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 43,
+    "answer": "**Resolution steps for the `ImportError: cannot import name 'GenerationMixin' from 'transformers.generation'` that appears when running experiments back‑to‑back** 1. **Identify stray Python processes** - Open a terminal (or a console window) and run: ```bash ps -ef | grep python ``` - Look through the output for any processes that are related to `multiprocessing.spawn` or that are marked as **defunct** (zombie) processes. 2. **Terminate the offending processes** - For each stray process you find, note its PID (process ID) and kill it with: ```bash kill -9 <PID> ``` 3. **Allow a short cooldown period** - After killing the processes (or even if none were found), wait **about 2 minutes**. This gives the system time to fully clean up any lingering resources. 4. **Restart the notebook/IDE kernel** - Once the wait period is over, restart the kernel (or the entire IDE session) before launching the next experiment. Following these four steps—checking for and killing stray Python processes, waiting a couple of minutes, and then restarting the kernel—will clear the environment and prevent the `GenerationMixin` import error from recurring when you run experiments sequentially.",
+    "retrieved_context": "[Source: issues.rst:22-41]\nImportError in between Experiments\n------\n\nIf you run multiple experiments back to back from the same notebook/IDE session, you might \nsee the following error appear occasionally: \n\n.. code-block:: python\n\n   ImportError: cannot import name 'GenerationMixin' from 'transformers.generation'\n\nThis is caused by stray Python processes from the previous experiment not ending properly. \nIf you see this error, we recommend the following steps:\n\n* Run the command :code:`ps - ef | grep python`, look for \"multiprocessing.spawn\"/\"defunct\" processes, and kill if there are any with command :code:`kill -9 [PID]`.\n\n* Wait for about 2 minutes regardless of whether there are processes to kill as above.\n\n* Restart the kernel and then proceed with your new experiment.",
+    "sources": [
+      {
+        "file": "issues.rst",
+        "lines": [
+          22,
+          41
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 44,
+    "answer": "**RFModelConfig – arguments** | Argument | Description | Type | |----------|-------------|------| | **`model_name`** | Model identifier used with Hugging Face’s `AutoModel.from_pretrained()`. It can be a model hub name (e.g., `\"Qwen/Qwen2.5-7B-Instruct\"`) or a local path to a checkpoint. | `str` | | **`tokenizer`** | Hugging Face tokenizer identifier. Usually the same string as `model_name`, but it can be a different tokenizer if required. | `str`, optional | *Note:* The documentation mentions that many of the arguments (referred to as “knobs”) can also accept `List`‑valued or `Range`‑valued inputs depending on their data type, enabling the creation of combinatorial config groups. However, the only explicitly listed arguments in the provided context are `model_name` and `tokenizer`.",
+    "retrieved_context": "[Source: models.rst:71-92]\nRFModelConfig \n------\n\nThis is a core class in the RapidFire AI API that abstracts multiple Hugging Face APIs under the \nhood to simplify and unify all model-related specifications. In particular, it unifies model \nloading, training configurations, and LoRA settings into one class. \n\nIt gives you flexibility to try out variations of LoRA adapter structures, training arguments for \nmultiple control flows (SFT, DPO, and GRPO), formatting and metrics functions, and generation specifics. \n\nSome of the arguments (knobs) here can also be :class:`List` valued or :class:`Range` valued depending \non its data type, as explained below. All this helps form the base set of knob combinations from which \na config group can be produced. Also read :doc:`the Multi-Config Specification page</configs>`.\n\n.. py:class:: RFModelConfig\n\n  :param model_name: Model identifier for use with Hugging Face's :code:`AutoModel.from_pretrained()`. Can be a Hugging Face model hub name (e.g., ``\"Qwen/Qwen2.5-7B-Instruct\"``) or local path to a checkpoint.\n  :type model_name: str\n\n  :param tokenizer: Hugging Face Tokenizer identifier, typically same as :code:`model_name` string but can be different.\n  :type tokenizer: str, optional",
+    "sources": [
+      {
+        "file": "models.rst",
+        "lines": [
+          71,
+          92
+        ]
+      }
+    ]
+  },
+  {
+    "question_id": 45,
+    "answer": "The provided context does not contain any information about “distributive” versus “algebraic” metrics in RapidFire AI’s online aggregation for evals. Therefore, I cannot answer that question based on the given material.",
+    "retrieved_context": "[Source: difference.rst:1-31]\nWhat Makes RapidFire AI Different?\n==============\n\nThe crux of RapidFire AI's difference is in its *adaptive execution engine*: it enables \"interruptible\"\nexecution of configurations across GPUs/CPUs. To do so, it first shards the training and/or evaluation \ndataset randomly into \"chunks\" (also called \"shards\").\nThen instead of waiting for a run to see the whole dataset for all epochs (for SFT/RFT) or for full \neval metrics calculation (for RAG evals), RapidFire AI schedules all runs on *one shard at a time*, \nand then cycles through all shards.\n\nSuppose you have only 1 GPU, say an A100 or H100, and you want to run SFT on a Llama model. \nCurrent tools force you to run one config after another *sequentially* as shown in the (simplified) illustration below. \nIn contrast, by operating on shards, RapidFire AI offers a far more concurrent learning experience by \nautomatically *swapping* adapters (and base models, if needed) across GPU(s) and DRAM. \nIt does this via efficient shared memory-based caching mechanisms that can spill to disk when needed.\n\n.. image:: /images/gantt-1gpu.png\n   :width: 800px\n\nIn the above figure, all 3 model configs are shown for 1 epoch. RapidFire AI is set to use 4 chunks.\nSo, before model config 3 (M3) even starts in the sequential approach, RapidFire AI already shows you \nthe learning behaviors of all 3 configs on the first 2-3 chunks. \nThe overhead of swapping, represented by the thin gray box, is minimal, less than 5% of the runtime,\nas per our measurements--thanks to our new efficient memory management techniques.\n\nFor inference evals for RAG/context engineering, such sharded execution means RapidFire AI surfaces eval metrics \nsooner based on a statistical technique known as *online aggregation* from the database systems literature.\nBasically, see estimated values and confidence intervals for all eval metrics in real time as the shards \nget processed, ultimately converging to the exact metrics on the full dataset.",
+    "sources": [
+      {
+        "file": "difference.rst",
+        "lines": [
+          1,
+          31
+        ]
+      }
+    ]
+  }
+]
