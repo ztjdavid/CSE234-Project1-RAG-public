@@ -1,0 +1,184 @@
+[
+  {
+    "question_id": 46,
+    "question": "How do I install RapidFire AI from scratch on a new machine and verify the installation worked?",
+    "reference_answer": "First make sure python3 resolves to Python 3.12 or later (run python3 --version to confirm 3.12.x). Then create and activate a virtual environment with python3 -m venv .venv followed by source .venv/bin/activate. Install the package via pip install rapidfireai. Verify the installation by running rapidfireai --version, which should print 'RapidFire AI 0..14.0'. Due to a current upstream issue (huggingface/xet-core#527), also run pip uninstall -y hf-xet after the install.",
+    "source_evidence": [
+      {"file": "walkthroughrag.rst", "lines": [38, 56]}
+    ]
+  },
+  {
+    "question_id": 47,
+    "question": "What does the command `rapidfireai init --evals` do, and when do I need to re-run it?",
+    "reference_answer": "Running rapidfireai init --evals installs the specific dependencies needed for RAG/evals workflows and initializes RapidFire AI for evals usage. You only need to run init once per virtual environment, or again when switching the GPU(s) on the machine. You do NOT need to re-run init after a reboot or when opening a new terminal tab.",
+    "source_evidence": [
+      {"file": "walkthroughrag.rst", "lines": [63, 76]}
+    ]
+  },
+  {
+    "question_id": 48,
+    "question": "I'm running RapidFire AI on a remote SSH machine. Which ports do I need to forward?",
+    "reference_answer": "When RapidFire AI is installed on a remote machine accessed via SSH, you must forward three ports from the remote machine to your local client: 8850, 8851, and 8853. Use SSH commands such as `ssh -L 8850:localhost:8850 username@remote-machine`, `ssh -L 8851:localhost:8851 username@remote-machine`, and `ssh -L 8853:localhost:8853 username@remote-machine`. Alternatively, configure equivalent port forwarding in VSCode or another IDE. Once forwarded, you can open the URLs printed by RapidFire AI in your local browser.",
+    "source_evidence": [
+      {"file": "walkthroughrag.rst", "lines": [107, 121]}
+    ]
+  },
+  {
+    "question_id": 49,
+    "question": "How should I shut down a RapidFire AI session, and what could go wrong if I don't shut it down properly?",
+    "reference_answer": "There are two graceful ways to stop RapidFire AI: (1) press Ctrl+C in the terminal where rapidfireai start is running and wait for all services to finish cleanly, or (2) run `rapidfireai stop` in a separate terminal tab (or the same tab if you started the server as a background process) and wait for it to finish fully. If you forcibly kill the server without stopping it gracefully, you might lose some experiment artifacts and/or metadata. Note that if you never started the server (which is optional), there is no need to run the stop command.",
+    "source_evidence": [
+      {"file": "walkthroughrag.rst", "lines": [275, 289]}
+    ]
+  },
+  {
+    "question_id": 50,
+    "question": "I'm getting a port conflict error when running `rapidfireai start`. How do I free the ports it needs?",
+    "reference_answer": "RapidFire AI uses three ports that must be free at startup: 8852 for MLflow, 8851 for the dispatcher, and 8853 for the frontend server. If any of these are held by stray processes, kill them with `lsof -t -i:8852 | xargs kill -9` (and similarly for 8851 and 8853). After freeing the ports you can re-run rapidfireai start.",
+    "source_evidence": [
+      {"file": "troubleshooting.rst", "lines": [41, 50]}
+    ]
+  },
+  {
+    "question_id": 51,
+    "question": "How do I tell RapidFire AI to use only specific GPU(s) on a multi-GPU machine?",
+    "reference_answer": "Set the CUDA_VISIBLE_DEVICES environment variable BEFORE running rapidfireai start to control which GPUs RapidFire AI can see and use. For a single GPU, use `export CUDA_VISIBLE_DEVICES=2` (uses GPU index 2 only). For multiple GPUs, use a comma-separated list like `export CUDA_VISIBLE_DEVICES=0,2`. From within a Python script, set `os.environ[\"CUDA_VISIBLE_DEVICES\"] = \"2\"` before importing or starting your RapidFire workflow.",
+    "source_evidence": [
+      {"file": "troubleshooting.rst", "lines": [52, 75]}
+    ]
+  },
+  {
+    "question_id": 52,
+    "question": "I'm seeing 'ImportError: cannot import name GenerationMixin from transformers.generation' when running a new experiment after a previous one. How do I fix it?",
+    "reference_answer": "This ImportError appears occasionally when running multiple experiments back to back from the same notebook/IDE session, and is caused by stray Python processes from the previous experiment that did not end properly. Recommended steps to fix: (1) run `ps -ef | grep python` and look for processes labeled 'multiprocessing.spawn' or 'defunct'; kill any such processes with `kill -9 [PID]`; (2) wait about 2 minutes regardless of whether processes were killed, to let the system fully clean up; (3) restart the kernel and then proceed with the new experiment.",
+    "source_evidence": [
+      {"file": "issues.rst", "lines": [22, 39]}
+    ]
+  },
+  {
+    "question_id": 53,
+    "question": "My disk is filling up after experimenting with many LLMs in RapidFire AI. What can I safely delete to recover storage space?",
+    "reference_answer": "To recover space, first clear the .cache folder in your home directory created by Hugging Face when importing base models — one experiment's imported base models are not needed for another, so deleting them is safe. To reclaim more space, inspect the artifacts saved under your experiments and delete or move some files to remote storage. Note that when you use LoRA adapters, RapidFire AI saves only the trained adapters (not the base models) in run checkpoints, so artifact bloat from LoRA experiments is comparatively small.",
+    "source_evidence": [
+      {"file": "issues.rst", "lines": [42, 53]}
+    ]
+  },
+  {
+    "question_id": 54,
+    "question": "What knobs does RapidFire AI recommend including in the `model_config` dictionary of an `RFvLLMModelConfig`, and what does each one control?",
+    "reference_answer": "The model_config dictionary is passed directly to vLLM, which uses its own defaults for any unspecified knob. RapidFire AI recommends listing at least four knobs: (1) `model` — the name or path of the Hugging Face model to use, e.g. 'Qwen/Qwen2.5-0.5B-Instruct'; (2) `dtype` — the data type for model weights and activations, e.g. 'half', 'float', or 'bfloat16'; (3) `distributed_executor_backend` — the backend for distributed model workers, either 'ray' or 'mp', although only 'mp' (multiprocessing) is supported as of this writing; (4) `max_model_len` — model context length covering both prompt and output; if unspecified, vLLM derives it automatically from the model config.",
+    "source_evidence": [
+      {"file": "generators.rst", "lines": [21, 30]}
+    ]
+  },
+  {
+    "question_id": 55,
+    "question": "What does the `enable_gpu_search` parameter of `RFLangChainRagSpec` do, and what are its requirements?",
+    "reference_answer": "When enable_gpu_search is True, RapidFire AI uses GPU-accelerated FAISS (an IndexFlatL2 on GPU) with matrix multiply for exact search. When False (the default), it instead uses a CPU-based FAISS HNSW index (IndexHNSWFlat) for approximate search. Enabling GPU mode requires the faiss-gpu package and a CUDA-compatible GPU.",
+    "source_evidence": [
+      {"file": "ragspecs.rst", "lines": [121, 122]}
+    ]
+  },
+  {
+    "question_id": 56,
+    "question": "What does the `metadata_func` parameter of LangChain's JSONLoader do in a RapidFire AI RAG pipeline, and how do I access the ingested fields later?",
+    "reference_answer": "metadata_func controls what metadata fields are extracted from each source JSON record by JSONLoader and attached to the resulting LangChain Document object. The function receives `record: dict` and `metadata: dict`, mutates `metadata`, and returns it. After ingestion, those fields are accessible on each retrieved document via `doc.metadata` and can be used inside document_template, preprocess_fn, postprocess_fn, etc. For example, you can ingest `metadata['corpus_id'] = int(record.get('_id'))` and `metadata['title'] = record.get('title', '')`, and later use them in a custom template such as `f\"{doc.metadata['title']}: {doc.page_content}\"` to prepend titles to each retrieved chunk.",
+    "source_evidence": [
+      {"file": "ragspecs.rst", "lines": [249, 263]}
+    ]
+  },
+  {
+    "question_id": 57,
+    "question": "What is the `batch_size` key in `vector_store_cfg`, what is its default, and which vector stores does it apply to?",
+    "reference_answer": "The batch_size key in vector_store_cfg sets the number of vectors per insert batch. It is optional, defaults to 128, and applies to all three supported vector store types: FAISS, Pinecone, and PGVector.",
+    "source_evidence": [
+      {"file": "ragspecs.rst", "lines": [56, 60]}
+    ]
+  },
+  {
+    "question_id": 58,
+    "question": "What do `is_distributive` and `is_algebraic` mean when set on a metric in `accumulate_metrics_fn`, and what does specifying them enable?",
+    "reference_answer": "Inside the dictionary returned by accumulate_metrics_fn, each metric value can include the optional fields is_distributive and is_algebraic (both booleans), plus an optional value_range 2-tuple of floats. Distributive metrics are purely additive over a given set of data points (e.g., count of number of correct predictions, sum of output token lengths). Algebraic metrics are averages or proportions that can be decomposed into individually distributive components (e.g., precision, mean rouge-1). Specifying their type enables online aggregation support, allowing for projected estimates and confidence intervals. For metrics without a type defined, they will be displayed as is, without projected estimates or confidence intervals.",
+    "source_evidence": [
+      {"file": "evalsfunctions.rst", "lines": [307, 321]},
+      {"file": "onlineagg.rst", "lines": [60, 74]}
+    ]
+  },
+  {
+    "question_id": 59,
+    "question": "Which metric tracking backends does RapidFire AI support, and how do I switch between them?",
+    "reference_answer": "RapidFire AI supports three metric tracking backends: MLflow (the default, served from a fork of MLflow), TensorBoard, and Trackio. You can enable any one, two, or all three at server start time with `rapidfireai start --tracking-backends [mlflow | tensorboard | trackio]`. Alternatively, set the corresponding environment variables in Python — `os.environ['RF_MLFLOW_ENABLED'] = 'true'`, `os.environ['RF_TENSORBOARD_ENABLED'] = 'true'`, `os.environ['RF_TRACKIO_ENABLED'] = 'true'`. Support for Weights & Biases and CometML is coming soon. Note that the new features of the MLflow-fork dashboard are not yet available on TensorBoard or Trackio.",
+    "source_evidence": [
+      {"file": "walkthroughrag.rst", "lines": [124, 145]},
+      {"file": "dashboard.rst", "lines": [11, 31]}
+    ]
+  },
+  {
+    "question_id": 60,
+    "question": "Walk through the concrete runtime savings of RapidFire AI's online aggregation over traditional batch evals, using the documented 16-config / 400-query example.",
+    "reference_answer": "Suppose an evals set has 400 queries, you compare 16 RAG configs (e.g., 2 retrieval × 2 reranking × 4 prompting schemes) on a single machine that takes about 10 seconds per query, with num_shards = 8. Traditional batch evals run the configs sequentially: 16 configs × 400 queries × 10 s/query = 17.8 hours. With RapidFire AI's online aggregation plus IC Ops, you can stop the worst 15 of 16 configs after the first shard based on projected estimates and confidence intervals, then clone the best config and add 4 new variants, then stop the worst 4 of those after the second shard, and finally let only the best config run to the last shard. The total time becomes 16·(400/8)·10s + 5·(400/8)·10s + 1·(6·400/8)·10s = 3.8 hours — a 4.7× runtime reduction, alongside likely better eval metrics. Token spend is also reallocated to more productive configs, improving ROI on closed-model APIs. If you also have multiple machines (since batch evals is embarrassingly parallel), both numbers shrink proportionally — e.g., 10 machines bring them down to 107 minutes vs. 23 minutes.",
+    "source_evidence": [
+      {"file": "onlineagg.rst", "lines": [200, 225]}
+    ]
+  },
+  {
+    "question_id": 61,
+    "question": "Why do Interactive Control (IC) Ops exist in RapidFire AI — what user pain point are they designed to solve?",
+    "reference_answer": "C Ops are operations performed on runs in flight during an ongoing experiment. They exist to solve an under-appreciated pain in AI development: the accuracy of any given config is impossible to predict upfront in general, so disciplined experimentation across alternative configs is essential. Not all configs are equal, so practitioners must be able to easily try, retry, zoom into promising regions, and adjust on the fly to reach better eval metrics without squandering labeled data and waste resources. Even after deployment, knobs may need adapting as data distribution evolves (concept drift), application schemas evolve, or newer/better models emerge. Generic MLOps tools treat each run as a monolithic job and schedule them at coarse granularity, creating a disconnect between customization needs and the execution layer. IC Ops alter this by giving you a new level of control over runs in flight, with RapidFire AI's execution engine handling lower-level scheduling and orchestration adaptively so the user does not need to juggle disparate tools for data parallelism (DDP), model parallelism (FSDP/DeepSpeed), or task parallelism (W&B, Ray Tune).",
+    "source_evidence": [
+      {"file": "icops.rst", "lines": [8, 29]}
+    ]
+  },
+  {
+    "question_id": 62,
+    "question": "What is the 'three-way live communication' architecture that RapidFire AI introduces, and what does each side of it do?",
+    "reference_answer": "RapidFire AI is described as the first system of its kind to establish live three-way communication between (1) the IDE where the experiment is launched (notebook or script), (2) a metrics display/control dashboard, and (3) a multi-core/multi-GPU execution backend. Concretely, the user defines and launches multiple configs from code via the API, the dashboard auto-visualizes metrics plots and exposes the Interactive Control (IC) ops panel to dynamically control runs in flight, and the backend executes them. The package can be installed with pip and works on CPU-only, single-GPU, or multi-GPU machines (GPUs are not needed for RAG/context engineering with closed model APIs). The user starts the server from the command line and then imports `rapidfireai` like any other Python package.",
+    "source_evidence": [
+      {"file": "overview.rst", "lines": [13, 27]}
+    ]
+  },
+  {
+    "question_id": 63,
+    "question": "What does RapidFire AI mean by a 'config group', and what produces one?",
+    "reference_answer": "A config group is a set of config dictionary instances produced in bulk by feeding a config dictionary that has set-valued knobs (using List or Range) into a config-group generator method. RapidFire AI currently supports two config-group generators: RFGridSearch for grid search and RFRandomSearch for random search; support for AutoML heuristics is planned. A config group can also be a Python list of individual config dictionaries, or a list mixing configs and other config-group generators recursively.",
+    "source_evidence": [
+      {"file": "glossary.rst", "lines": [28, 46]}
+    ]
+  },
+  {
+    "question_id": 64,
+    "question": "What are the key differences between `RFvLLMModelConfig` and `RFOpenAIAPIModelConfig`, and when would I choose one over the other?",
+    "reference_answer": "`RFvLLMModelConfig` is used for vLLM-based generation by a self-hosted LLM (e.g., a Hugging Face model). It takes a `model_config` dict (recommending knobs like `model`, `dtype`, `distributed_executor_backend`, `max_model_len`) and a `sampling_params` dict (recommending `temperature`, `top_p`, `max_tokens`), plus `rag` and `prompt_manager` instances. `RFOpenAIAPIModelConfig` is a wrapper around OpenAI's API client config and chat completion parameters. It takes a `client_config` dict (recommending `api_key`, `max_retries`, `timeout`), a `model_config` dict (recommending `model`, `temperature` or `top_p`, `max_completion_tokens`, `reasoning_effort`), plus `rpm_limit` and `tpm_limit` for rate-limit throttling, alongside `rag` and `prompt_manager` instances. Additionally, individual arguments in `RFOpenAIAPIModelConfig` can be `List` or `Range` valued to specify a base set of knob combinations to produce a config group. You would choose `RFvLLMModelConfig` to self-host an LLM, and the OpenAI variant to interface with OpenAI's Chat Completions API.",
+    "source_evidence": [
+      {"file": "generators.rst", "lines": [21, 50]},
+      {"file": "generators.rst", "lines": [80, 122]}
+    ]
+  },
+  {
+    "question_id": 65,
+    "question": "What's the difference between `SemanticSimilarityExampleSelector` and `MaxMarginalRelevanceExampleSelector` for choosing few-shot examples in `RFPromptManager`?",
+    "reference_answer": "Both are LangChain example selector classes that RFPromptManager accepts via its `example_selector_cls` parameter to determine how to choose relevant examples based on the input query. `SemanticSimilarityExampleSelector` retrieves the most similar examples, while `MaxMarginalRelevanceExampleSelector` retrieves examples for diversity. The number of examples chosen and included in the prompt is set by the `k` parameter, which defaults to 3.",
+    "source_evidence": [
+      {"file": "promptothers.rst", "lines": [30, 37]}
+    ]
+  },
+  {
+    "question_id": 66,
+    "question": "In `RFLangChainRagSpec`, what's the difference between providing a `retriever` directly versus only providing a `vector_store_cfg`, in terms of which other arguments are required?",
+    "reference_answer": "If `retriever` is provided directly, it is used as is and you do not need `document_loader`, `text_splitter`, or `vector_store_cfg`. If you provide only a `vector_store_cfg` and no retriever, RapidFire AI builds a retriever from that vector store via LangChain's as_retriever(); `embedding_cfg` is still required to embed eval queries (and must match the embedding model used to populate the vector store). In Read mode you do not need a `document_loader` or `text_splitter`, but in Update mode `document_loader` becomes required (text_splitter is still optional). If neither retriever nor vector_store_cfg is provided but preprocessing is needed, a default FAISS vector store and retriever are built; in this case `document_loader` is required and `text_splitter` remains optional (without it, whole documents are embedded without chunking). If `search_cfg` is omitted defaults apply, and if `reranker_cfg` is omitted no reranking is performed. For pure prompt/context engineering with no RAG at all, you can skip RFLangChainRagSpec entirely.",
+    "source_evidence": [
+      {"file": "ragspecs.rst", "lines": [366, 378]}
+    ]
+  },
+  {
+    "question_id": 67,
+    "question": "How does the FiQA RAG tutorial differ from the SciFact RAG tutorial in terms of models, embedding, vector store, retrieval, and reranking?",
+    "reference_answer": "The FiQA tutorial compares 2 generator model sizes (Qwen2.5-0.5B-Instruct and Qwen2.5-3B-Instruct) and 2 chunking strategies (256-token and 128-token chunks, both with 32-token overlap using recursive character splitting with tiktoken encoding). It uses sentence-transformers/all-MiniLM-L6-v2 embeddings with GPU acceleration, FAISS with GPU-based exact search (no ANN approximation), top-15 similarity search for retrieval, and cross-encoder/ms-marco-MiniLM-L6-v2 reranking with 2 different top-n values (2 and 5) — yielding 8 grid search combinations. In contrast, the SciFact tutorial compares 2 generator models via OpenAI API (gpt-5-mini and gpt-4o) and 2 retrieval/search strategies (similarity search and MMR). It uses OpenAI text-embedding-3-small embeddings, FAISS with CPU-based exact search (no ANN approximation), 512-token chunks with 32-token overlap, top-15 initial retrieval, cross-encoder/ms-marco-MiniLM-L6-v2 reranking with top-5 final documents, and a custom document template including document titles with content — yielding 4 grid search combinations.",
+    "source_evidence": [
+      {"file": "rag_fiqa.rst", "lines": [27, 43]},
+      {"file": "rag_scifact.rst", "lines": [24, 41]}
+    ]
+  }
+]
+
+

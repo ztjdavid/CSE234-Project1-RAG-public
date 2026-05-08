@@ -2,15 +2,15 @@
 """Deterministic RAG baseline for CSE/DSC 234 Project 1.
 
 Usage:
-    python3 main.py --input input.json --output output.json
+    python main.py \
+        --input input.json \
+        --output output.json \
+        --corpus-dir sourcedocs \
+        --apikey-txt ~/api-key.txt \
+        --generation-model api-gpt-oss-120b
 
-Optional environment variables for LLM generation:
-    OPENAI_API_KEY
-    OPENAI_BASE_URL
-    OPENAI_MODEL
-
-If no API key is available, the script falls back to an extractive answer
-generated from the retrieved context so the pipeline still runs end to end.
+The script expects a TritonAI/OpenAI-compatible API key file through
+--apikey-txt. Environment variables are accepted only as a local fallback.
 """
 
 from __future__ import annotations
@@ -422,8 +422,10 @@ class CorpusIndex:
         return " ".join(words[:fallback_budget]).strip()
 
 
-def _read_api_key_file() -> str | None:
-    path = Path("~/api-key.txt").expanduser()
+def _read_api_key_file(path: Path | str | None) -> str | None:
+    if path is None:
+        return None
+    path = Path(path).expanduser()
     if not path.exists():
         return None
     key = path.read_text(encoding="utf-8").strip()
@@ -431,15 +433,21 @@ def _read_api_key_file() -> str | None:
 
 
 class AnswerGenerator:
-    def __init__(self, corpus: CorpusIndex):
+    def __init__(
+        self,
+        corpus: CorpusIndex,
+        api_key_path: Path | None,
+        model: str,
+        base_url: str = TRITON_BASE_URL,
+    ):
         self.corpus = corpus
         self.api_key = (
-            os.getenv("OPENAI_API_KEY")
+            _read_api_key_file(api_key_path)
+            or os.getenv("OPENAI_API_KEY")
             or os.getenv("TRITONAI_API_KEY")
-            or _read_api_key_file()
         )
-        self.base_url = os.getenv("OPENAI_BASE_URL") or TRITON_BASE_URL
-        self.model = os.getenv("OPENAI_MODEL", DEFAULT_MODEL)
+        self.base_url = os.getenv("OPENAI_BASE_URL") or base_url
+        self.model = model or os.getenv("OPENAI_MODEL") or DEFAULT_MODEL
         self.client = None
         if self.api_key and OpenAI is not None:
             self.client = OpenAI(api_key=self.api_key, base_url=self.base_url)
@@ -447,7 +455,8 @@ class AnswerGenerator:
     def answer(self, question: str, context: str) -> str:
         if self.client is None:
             raise RuntimeError(
-                "No LLM client available. Set OPENAI_API_KEY or TRITONAI_API_KEY."
+                "No LLM client available. Pass --apikey-txt pointing to the "
+                "TritonAI gateway key file, or install the openai package."
             )
         return self._llm_answer(question, context)
 
@@ -559,14 +568,26 @@ def dedupe_sources(
     return sources
 
 
-def run_pipeline(input_path: Path, output_path: Path, docs_dir: Path) -> None:
+def run_pipeline(
+    input_path: Path,
+    output_path: Path,
+    docs_dir: Path,
+    api_key_path: Path | None,
+    generation_model: str,
+    base_url: str,
+) -> None:
     questions = load_questions(input_path)
     corpus = CorpusIndex(
         docs_dir=docs_dir,
         target_chunk_tokens=TARGET_CHUNK_TOKENS,
         max_section_tokens=MAX_SECTION_TOKENS,
     )
-    generator = AnswerGenerator(corpus)
+    generator = AnswerGenerator(
+        corpus,
+        api_key_path=api_key_path,
+        model=generation_model,
+        base_url=base_url,
+    )
 
     outputs = []
     for item in tqdm(questions, desc="Answering", unit="q"):
@@ -588,6 +609,7 @@ def run_pipeline(input_path: Path, output_path: Path, docs_dir: Path) -> None:
         )
 
 
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(outputs, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -596,9 +618,29 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--input", required=True, help="Path to input JSON file.")
     parser.add_argument("--output", required=True, help="Path to output JSON file.")
     parser.add_argument(
-        "--docs-dir",
+        "--corpus-dir",
         default=str(DEFAULT_DOCS_DIR),
         help="Directory containing the .rst documentation corpus.",
+    )
+    parser.add_argument(
+        "--docs-dir",
+        dest="corpus_dir",
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--apikey-txt",
+        default="~/api-key.txt",
+        help="Path to the TritonAI gateway API key text file.",
+    )
+    parser.add_argument(
+        "--generation-model",
+        default=DEFAULT_MODEL,
+        help="TritonAI gateway model id for answer generation.",
+    )
+    parser.add_argument(
+        "--base-url",
+        default=TRITON_BASE_URL,
+        help="OpenAI-compatible TritonAI gateway base URL.",
     )
     return parser.parse_args()
 
@@ -608,7 +650,10 @@ def main() -> int:
     run_pipeline(
         input_path=Path(args.input),
         output_path=Path(args.output),
-        docs_dir=Path(args.docs_dir),
+        docs_dir=Path(args.corpus_dir),
+        api_key_path=Path(args.apikey_txt).expanduser(),
+        generation_model=args.generation_model,
+        base_url=args.base_url,
     )
     return 0
 
