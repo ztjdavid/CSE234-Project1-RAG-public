@@ -8,6 +8,7 @@ instead of "__main__".
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Callable
 
 from langchain_core.callbacks import CallbackManagerForRetrieverRun
@@ -34,6 +35,22 @@ class TopKRetriever(BaseRetriever):
         run_manager: CallbackManagerForRetrieverRun,
     ) -> list[Document]:
         return self.base_retriever.invoke(query)[: self.top_k]
+
+
+class ExpandedQueryRetriever(BaseRetriever):
+    """Retriever wrapper that applies main.py's deterministic query expansion."""
+
+    base_retriever: BaseRetriever
+
+    def _get_relevant_documents(
+        self,
+        query: str,
+        *,
+        run_manager: CallbackManagerForRetrieverRun,
+    ) -> list[Document]:
+        from main import _expand_query
+
+        return self.base_retriever.invoke(_expand_query(query))
 
 
 def normalize_batch(batch: Any) -> dict[str, list]:
@@ -71,10 +88,31 @@ def build_reranker_from_cfg(reranker_cfg: dict[str, Any]) -> Any:
 # closure-based preprocess_fn produces byte-identical prompts to the original
 # code path (modulo the chunk content, which is what we actually want to vary).
 _SYSTEM_PROMPT = (
-    "You answer questions about RapidFire AI documentation. "
-    "Use only the provided context. If the context is not enough, "
-    "say so briefly rather than guessing."
+    "You answer questions about RapidFire AI documentation using only the "
+    "retrieved context. Be thorough: cover every aspect of the question that "
+    "the context supports. If the question asks about a list (parameters, "
+    "options, operations, modes, return values, etc.), enumerate every item "
+    "the context mentions along with its description. Do not omit details "
+    "that are present in the context. Do not add information that is not in "
+    "the context. If the context is insufficient to answer, say so briefly."
 )
+
+
+def _build_prompts(queries: list[str], serialized_context: list[str]) -> list[list[dict[str, str]]]:
+    return [
+        [
+            {"role": "system", "content": _SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    f"Question:\n{q}\n\n"
+                    f"Retrieved context:\n{ctx}\n\n"
+                    "Answer using only the retrieved context. Be complete."
+                ),
+            },
+        ]
+        for q, ctx in zip(queries, serialized_context)
+    ]
 
 
 def make_preprocess_fn(
@@ -130,23 +168,61 @@ def make_preprocess_fn(
             for docs in batch_docs
         ]
 
-        prompts = [
-            [
-                {"role": "system", "content": _SYSTEM_PROMPT},
-                {
-                    "role": "user",
-                    "content": (
-                        f"Question:\n{q}\n\n"
-                        f"Retrieved context:\n{ctx}\n\n"
-                        "Answer using only the retrieved context."
-                    ),
-                },
-            ]
-            for q, ctx in zip(queries, serialized_context)
-        ]
+        prompts = _build_prompts(queries, serialized_context)
 
         return {
             "prompts": prompts,
+            "serialized_context": serialized_context,
+            "retrieved_spans": retrieved_spans,
+            **b,
+        }
+
+    return preprocess_fn
+
+
+def make_main_bm25_reranker_preprocess_fn(docs_dir: str | Path) -> Callable[[Any, Any, Any], dict[str, list]]:
+    """Build a preprocess_fn that mirrors main.py's BM25 + reranker pipeline.
+
+    This is the parity path for the report's headline config: same query
+    expansion, BM25 candidate count, cross-encoder reranking, context budget,
+    and source filtering as the deterministic submission entrypoint.
+    """
+
+    docs_dir_str = str(docs_dir)
+    _state: dict[str, Any] = {"corpus": None}
+
+    def preprocess_fn(batch: Any, rag: Any, prompt_manager: Any) -> dict[str, list]:
+        from main import (
+            MAX_SERIALIZED_CONTEXT_TOKENS,
+            TOP_K_RETRIEVAL,
+            TOP_K_SOURCES,
+            CorpusIndex,
+            dedupe_sources,
+        )
+
+        if _state["corpus"] is None:
+            _state["corpus"] = CorpusIndex(Path(docs_dir_str))
+        corpus = _state["corpus"]
+
+        b = normalize_batch(batch)
+        queries = [str(q) for q in b["query"]]
+        serialized_context: list[str] = []
+        retrieved_spans: list[list[tuple[str, int, int]]] = []
+
+        for query in queries:
+            retrieved = corpus.retrieve(query, top_k=TOP_K_RETRIEVAL)
+            context, kept_chunks = corpus.build_context(
+                retrieved,
+                token_budget=MAX_SERIALIZED_CONTEXT_TOKENS,
+            )
+            serialized_context.append(context)
+            retrieved_spans.append([
+                (str(src["file"]), int(src["lines"][0]), int(src["lines"][1]))
+                for src in dedupe_sources(kept_chunks, limit=TOP_K_SOURCES)
+            ])
+
+        return {
+            "prompts": _build_prompts(queries, serialized_context),
             "serialized_context": serialized_context,
             "retrieved_spans": retrieved_spans,
             **b,
@@ -161,7 +237,8 @@ def render_doc(doc: Document) -> str:
     Pulled into rag_helpers so closures that capture it carry a
     rag_helpers-rooted reference (not __main__).
     """
+    context_text = doc.metadata.get("context_text", doc.page_content)
     return (
         f"[Source: {doc.metadata['file']}:{doc.metadata['start_line']}-"
-        f"{doc.metadata['end_line']}]\n{doc.page_content}"
+        f"{doc.metadata['end_line']}]\n{context_text}"
     )

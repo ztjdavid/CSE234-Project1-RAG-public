@@ -86,30 +86,32 @@ export OPENAI_MODEL=gpt-4o-mini
 
 ## Running Experiments
 
-The RapidFire experiment script is:
+Start the RapidFire eval service first, then run the experiment from a separate shell in the `cse234` conda env:
 
 ```bash
-python3 run_experiments.py --experiment-name p1-baseline
+conda activate cse234
+rapidfireai start
 ```
 
-TritonAI example:
-
 ```bash
+conda activate cse234
 export OPENAI_API_KEY="$(cat ~/api-key.txt)"
 python3 run_experiments.py \
-  --base-url https://tritonai-api.ucsd.edu/v1 \
-  --model <triton-chat-model> \
-  --experiment-name p1-triton-baseline
+  --generator-model api-gpt-oss-120b \
+  --judge-model claude-sonnet-4-6 \
+  --experiment-name p1-bm25-rerank-parity-$(date +%Y%m%d-%H%M) \
+  --results-json logs/rapidfire_bm25_rerank_parity_results.json
 ```
 
 What `run_experiments.py` currently varies:
 
-- chunk size
-- chunk overlap
-- retrieval search type (`similarity` vs `mmr`)
-- retrieval top-k
+- sparse BM25 retrieval
+- dense MiniLM retrieval
+- dense BGE retrieval
+- BM25 + dense hybrid retrieval
+- reranker on/off for each retriever
 
-The script currently prepares 8 baseline configs and writes a summary JSON to:
+The `bm25-rerank` config uses the same retrieval/context/source path as `main.py`, so it can be compared directly against manual `main.py` evaluation. The script prepares 8 configs and writes a summary JSON to:
 
 ```bash
 logs/rapidfire_results.json

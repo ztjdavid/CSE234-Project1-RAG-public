@@ -1,0 +1,1504 @@
+{
+  "best_run": {
+    "run_id": 2,
+    "score": 0.7299647266313933,
+    "metrics": {
+      "run_id": {
+        "value": 2
+      },
+      "model_name": {
+        "value": "api-gpt-oss-120b"
+      },
+      "search_cfg": {
+        "value": {
+          "type": "similarity",
+          "k": 5
+        }
+      },
+      "reranker_cfg": {
+        "value": {
+          "class": "CrossEncoderReranker",
+          "model_name": "cross-encoder/ms-marco-MiniLM-L6-v2",
+          "model_kwargs": {
+            "device": "cpu"
+          },
+          "top_n": 5
+        }
+      },
+      "model_config": {
+        "value": {
+          "temperature": 0.0,
+          "max_completion_tokens": 600
+        }
+      },
+      "Samples Processed": {
+        "value": 45,
+        "is_algebraic": false
+      },
+      "Processing Time": {
+        "value": "1185.96 seconds",
+        "is_algebraic": false
+      },
+      "Samples Per Second": {
+        "value": "0.04",
+        "is_algebraic": false
+      },
+      "Total": {
+        "value": 45
+      },
+      "F1_at_5": {
+        "value": 0.6847089947089947,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.6847089947089947,
+        "upper_bound": 0.6847089947089947,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Precision_at_5": {
+        "value": 0.6440740740740741,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.6440740740740741,
+        "upper_bound": 0.6440740740740741,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Recall_at_5": {
+        "value": 0.8611111111111112,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.8611111111111112,
+        "upper_bound": 0.8611111111111112,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Retrieval Score": {
+        "value": 0.7299647266313933,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.7299647266313933,
+        "upper_bound": 0.7299647266313933,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Correctness_pass_rate": {
+        "value": 0.8888888888888888,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.8888888888888888,
+        "upper_bound": 0.8888888888888888,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Faithfulness_pass_rate": {
+        "value": 0.9555555555555556,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.9555555555555556,
+        "upper_bound": 0.9555555555555556,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Completeness_normalized": {
+        "value": 0.8444444444444444,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.8444444444444444,
+        "upper_bound": 0.8444444444444444,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Generation_Score_3_released": {
+        "value": 0.8962962962962964,
+        "is_algebraic": true,
+        "value_range": [
+          0,
+          1
+        ],
+        "lower_bound": 0.8962962962962964,
+        "upper_bound": 0.8962962962962964,
+        "margin_of_error": 0.0,
+        "confidence_interval": 0.0,
+        "confidence_level": 0.95,
+        "ci_method": "normal"
+      },
+      "Judge Failures": {
+        "value": 0
+      }
+    }
+  },
+  "runs": {
+    "1": {
+      "metrics": {
+        "run_id": {
+          "value": 1
+        },
+        "model_name": {
+          "value": "api-gpt-oss-120b"
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 600
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1185.88 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1_at_5": {
+          "value": 0.3113756613756614,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.3113756613756614,
+          "upper_bound": 0.3113756613756614,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision_at_5": {
+          "value": 0.20444444444444446,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.20444444444444446,
+          "upper_bound": 0.20444444444444446,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall_at_5": {
+          "value": 0.7555555555555555,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7555555555555555,
+          "upper_bound": 0.7555555555555555,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.4237918871252204,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.4237918871252204,
+          "upper_bound": 0.4237918871252204,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness_pass_rate": {
+          "value": 0.7111111111111111,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7111111111111111,
+          "upper_bound": 0.7111111111111111,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness_pass_rate": {
+          "value": 0.9333333333333333,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9333333333333333,
+          "upper_bound": 0.9333333333333333,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness_normalized": {
+          "value": 0.6933333333333334,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.6933333333333334,
+          "upper_bound": 0.6933333333333334,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation_Score_3_released": {
+          "value": 0.7792592592592592,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7792592592592592,
+          "upper_bound": 0.7792592592592592,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "2": {
+      "metrics": {
+        "run_id": {
+          "value": 2
+        },
+        "model_name": {
+          "value": "api-gpt-oss-120b"
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 5
+          }
+        },
+        "reranker_cfg": {
+          "value": {
+            "class": "CrossEncoderReranker",
+            "model_name": "cross-encoder/ms-marco-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "top_n": 5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 600
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1185.96 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1_at_5": {
+          "value": 0.6847089947089947,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.6847089947089947,
+          "upper_bound": 0.6847089947089947,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision_at_5": {
+          "value": 0.6440740740740741,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.6440740740740741,
+          "upper_bound": 0.6440740740740741,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall_at_5": {
+          "value": 0.8611111111111112,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8611111111111112,
+          "upper_bound": 0.8611111111111112,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.7299647266313933,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7299647266313933,
+          "upper_bound": 0.7299647266313933,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness_pass_rate": {
+          "value": 0.8888888888888888,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8888888888888888,
+          "upper_bound": 0.8888888888888888,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness_pass_rate": {
+          "value": 0.9555555555555556,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9555555555555556,
+          "upper_bound": 0.9555555555555556,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness_normalized": {
+          "value": 0.8444444444444444,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8444444444444444,
+          "upper_bound": 0.8444444444444444,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation_Score_3_released": {
+          "value": 0.8962962962962964,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8962962962962964,
+          "upper_bound": 0.8962962962962964,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "3": {
+      "metrics": {
+        "run_id": {
+          "value": 3
+        },
+        "model_name": {
+          "value": "api-gpt-oss-120b"
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 600
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1185.80 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1_at_5": {
+          "value": 0.39215167548500884,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.39215167548500884,
+          "upper_bound": 0.39215167548500884,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision_at_5": {
+          "value": 0.26666666666666666,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.26666666666666666,
+          "upper_bound": 0.26666666666666666,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall_at_5": {
+          "value": 0.8444444444444444,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8444444444444444,
+          "upper_bound": 0.8444444444444444,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.50108759553204,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.50108759553204,
+          "upper_bound": 0.50108759553204,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness_pass_rate": {
+          "value": 0.8666666666666667,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8666666666666667,
+          "upper_bound": 0.8666666666666667,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness_pass_rate": {
+          "value": 0.9555555555555556,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9555555555555556,
+          "upper_bound": 0.9555555555555556,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness_normalized": {
+          "value": 0.7155555555555556,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7155555555555556,
+          "upper_bound": 0.7155555555555556,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation_Score_3_released": {
+          "value": 0.845925925925926,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.845925925925926,
+          "upper_bound": 0.845925925925926,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "4": {
+      "metrics": {
+        "run_id": {
+          "value": 4
+        },
+        "model_name": {
+          "value": "api-gpt-oss-120b"
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 5
+          }
+        },
+        "reranker_cfg": {
+          "value": {
+            "class": "CrossEncoderReranker",
+            "model_name": "cross-encoder/ms-marco-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "top_n": 5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 600
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1185.07 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1_at_5": {
+          "value": 0.42663139329806,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.42663139329806,
+          "upper_bound": 0.42663139329806,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision_at_5": {
+          "value": 0.2977777777777778,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.2977777777777778,
+          "upper_bound": 0.2977777777777778,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall_at_5": {
+          "value": 0.8777777777777778,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8777777777777778,
+          "upper_bound": 0.8777777777777778,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.5340623162845385,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.5340623162845385,
+          "upper_bound": 0.5340623162845385,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness_pass_rate": {
+          "value": 0.8666666666666667,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8666666666666667,
+          "upper_bound": 0.8666666666666667,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness_pass_rate": {
+          "value": 0.9555555555555556,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9555555555555556,
+          "upper_bound": 0.9555555555555556,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness_normalized": {
+          "value": 0.7777777777777778,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7777777777777778,
+          "upper_bound": 0.7777777777777778,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation_Score_3_released": {
+          "value": 0.8666666666666667,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8666666666666667,
+          "upper_bound": 0.8666666666666667,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "5": {
+      "metrics": {
+        "run_id": {
+          "value": 5
+        },
+        "model_name": {
+          "value": "api-gpt-oss-120b"
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 600
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1098.43 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1_at_5": {
+          "value": 0.41190476190476194,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.41190476190476194,
+          "upper_bound": 0.41190476190476194,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision_at_5": {
+          "value": 0.28444444444444444,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.28444444444444444,
+          "upper_bound": 0.28444444444444444,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall_at_5": {
+          "value": 0.8666666666666667,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8666666666666667,
+          "upper_bound": 0.8666666666666667,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.521005291005291,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.521005291005291,
+          "upper_bound": 0.521005291005291,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness_pass_rate": {
+          "value": 0.8888888888888888,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8888888888888888,
+          "upper_bound": 0.8888888888888888,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness_pass_rate": {
+          "value": 0.9333333333333333,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9333333333333333,
+          "upper_bound": 0.9333333333333333,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness_normalized": {
+          "value": 0.7955555555555555,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7955555555555555,
+          "upper_bound": 0.7955555555555555,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation_Score_3_released": {
+          "value": 0.8725925925925926,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8725925925925926,
+          "upper_bound": 0.8725925925925926,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "6": {
+      "metrics": {
+        "run_id": {
+          "value": 6
+        },
+        "model_name": {
+          "value": "api-gpt-oss-120b"
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 5
+          }
+        },
+        "reranker_cfg": {
+          "value": {
+            "class": "CrossEncoderReranker",
+            "model_name": "cross-encoder/ms-marco-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "top_n": 5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 600
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1097.65 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1_at_5": {
+          "value": 0.43403880070546735,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.43403880070546735,
+          "upper_bound": 0.43403880070546735,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision_at_5": {
+          "value": 0.3022222222222223,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.3022222222222223,
+          "upper_bound": 0.3022222222222223,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall_at_5": {
+          "value": 0.9,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9,
+          "upper_bound": 0.9,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.5454203409758965,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.5454203409758965,
+          "upper_bound": 0.5454203409758965,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness_pass_rate": {
+          "value": 0.8666666666666667,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8666666666666667,
+          "upper_bound": 0.8666666666666667,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness_pass_rate": {
+          "value": 0.9777777777777777,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9777777777777777,
+          "upper_bound": 0.9777777777777777,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness_normalized": {
+          "value": 0.7955555555555555,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.7955555555555555,
+          "upper_bound": 0.7955555555555555,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation_Score_3_released": {
+          "value": 0.88,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.88,
+          "upper_bound": 0.88,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "7": {
+      "metrics": {
+        "run_id": {
+          "value": 7
+        },
+        "model_name": {
+          "value": "api-gpt-oss-120b"
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 600
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1029.29 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1_at_5": {
+          "value": 0.38430335097001767,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.38430335097001767,
+          "upper_bound": 0.38430335097001767,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision_at_5": {
+          "value": 0.25333333333333335,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.25333333333333335,
+          "upper_bound": 0.25333333333333335,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall_at_5": {
+          "value": 0.9055555555555556,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9055555555555556,
+          "upper_bound": 0.9055555555555556,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.5143974132863022,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.5143974132863022,
+          "upper_bound": 0.5143974132863022,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness_pass_rate": {
+          "value": 0.8666666666666667,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8666666666666667,
+          "upper_bound": 0.8666666666666667,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness_pass_rate": {
+          "value": 0.9555555555555556,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9555555555555556,
+          "upper_bound": 0.9555555555555556,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness_normalized": {
+          "value": 0.768888888888889,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.768888888888889,
+          "upper_bound": 0.768888888888889,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation_Score_3_released": {
+          "value": 0.8637037037037038,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8637037037037038,
+          "upper_bound": 0.8637037037037038,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    },
+    "8": {
+      "metrics": {
+        "run_id": {
+          "value": 8
+        },
+        "model_name": {
+          "value": "api-gpt-oss-120b"
+        },
+        "search_cfg": {
+          "value": {
+            "type": "similarity",
+            "k": 5
+          }
+        },
+        "reranker_cfg": {
+          "value": {
+            "class": "CrossEncoderReranker",
+            "model_name": "cross-encoder/ms-marco-MiniLM-L6-v2",
+            "model_kwargs": {
+              "device": "cpu"
+            },
+            "top_n": 5
+          }
+        },
+        "model_config": {
+          "value": {
+            "temperature": 0.0,
+            "max_completion_tokens": 600
+          }
+        },
+        "Samples Processed": {
+          "value": 45,
+          "is_algebraic": false
+        },
+        "Processing Time": {
+          "value": "1024.67 seconds",
+          "is_algebraic": false
+        },
+        "Samples Per Second": {
+          "value": "0.04",
+          "is_algebraic": false
+        },
+        "Total": {
+          "value": 45
+        },
+        "F1_at_5": {
+          "value": 0.4158730158730159,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.4158730158730159,
+          "upper_bound": 0.4158730158730159,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Precision_at_5": {
+          "value": 0.28444444444444444,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.28444444444444444,
+          "upper_bound": 0.28444444444444444,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Recall_at_5": {
+          "value": 0.8944444444444445,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8944444444444445,
+          "upper_bound": 0.8944444444444445,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Retrieval Score": {
+          "value": 0.5315873015873016,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.5315873015873016,
+          "upper_bound": 0.5315873015873016,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Correctness_pass_rate": {
+          "value": 0.8444444444444444,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8444444444444444,
+          "upper_bound": 0.8444444444444444,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Faithfulness_pass_rate": {
+          "value": 0.9777777777777777,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.9777777777777777,
+          "upper_bound": 0.9777777777777777,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Completeness_normalized": {
+          "value": 0.8,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8,
+          "upper_bound": 0.8,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Generation_Score_3_released": {
+          "value": 0.8740740740740741,
+          "is_algebraic": true,
+          "value_range": [
+            0,
+            1
+          ],
+          "lower_bound": 0.8740740740740741,
+          "upper_bound": 0.8740740740740741,
+          "margin_of_error": 0.0,
+          "confidence_interval": 0.0,
+          "confidence_level": 0.95,
+          "ci_method": "normal"
+        },
+        "Judge Failures": {
+          "value": 0
+        }
+      },
+      "batch_output_keys": [
+        "generated_text",
+        "ground_truth_spans",
+        "prompts",
+        "query",
+        "question_id",
+        "reference_answer",
+        "retrieved_spans",
+        "serialized_context"
+      ]
+    }
+  }
+}

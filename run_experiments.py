@@ -246,7 +246,13 @@ def require_retriever_libs():
 # script, classes defined here would have __module__ == "__main__", which
 # the dill pickler in worker processes cannot locate. The closure returned by
 # make_preprocess_fn has the same constraint, so it lives next to it.
-from rag_helpers import TopKRetriever, make_preprocess_fn, render_doc
+from rag_helpers import (
+    ExpandedQueryRetriever,
+    TopKRetriever,
+    make_main_bm25_reranker_preprocess_fn,
+    make_preprocess_fn,
+    render_doc,
+)
 
 # Reuse main.py's section-aware RST chunker so the experiment grid and the
 # deterministic main pipeline see identical chunk boundaries.
@@ -286,10 +292,11 @@ RERANKER_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L6-v2"
 TARGET_CHUNK_TOKENS = 300
 MAX_SECTION_TOKENS = 700
 
-# Final number of chunks the LLM sees. Reranker variants over-retrieve and
-# narrow back to this same final count for a fair comparison.
+# Final number of chunks the generic RapidFire grid passes through its own
+# reranker. The BM25+reranker parity config bypasses this path and uses
+# main.py's TOP_K_RETRIEVAL/TOP_K_SOURCES inside its preprocess_fn.
 FINAL_TOP_K = 5
-RERANKER_PRE_TOP_K = 12
+RERANKER_PRE_TOP_K = 30
 
 RETRIEVER_KINDS = ("bm25", "dense_minilm", "dense_bge", "hybrid")
 
@@ -360,13 +367,14 @@ class RSTChunkLoader:
         )
         return [
             Document(
-                page_content=chunk.text,
+                page_content=f"{chunk.file} {chunk.heading}\n{chunk.text}",
                 metadata={
                     "file": chunk.file,
                     "start_line": chunk.start_line,
                     "end_line": chunk.end_line,
                     "source": str(self.docs_dir / chunk.file),
                     "heading": chunk.heading,
+                    "context_text": chunk.text,
                 },
             )
             for chunk in chunks
@@ -425,7 +433,8 @@ def build_retriever(
     BM25Retriever, EnsembleRetriever, _ = require_retriever_libs()
 
     if retriever_kind == "bm25":
-        return BM25Retriever.from_documents(documents, k=k)
+        bm25 = BM25Retriever.from_documents(documents, k=k)
+        return ExpandedQueryRetriever(base_retriever=bm25)
 
     if retriever_kind == "dense_minilm":
         return _build_dense_retriever(documents, DENSE_EMBEDDING_MODELS["minilm"], k)
@@ -434,7 +443,9 @@ def build_retriever(
         return _build_dense_retriever(documents, DENSE_EMBEDDING_MODELS["bge"], k)
 
     if retriever_kind == "hybrid":
-        bm25 = BM25Retriever.from_documents(documents, k=k)
+        bm25 = ExpandedQueryRetriever(
+            base_retriever=BM25Retriever.from_documents(documents, k=k)
+        )
         dense = _build_dense_retriever(
             documents, DENSE_EMBEDDING_MODELS[HYBRID_DENSE_KEY], k
         )
@@ -539,7 +550,7 @@ def build_eval_configs(
             model_config={
                 "model": args.generator_model,
                 "temperature": 0.0,
-                "max_completion_tokens": 256,
+                "max_completion_tokens": 600,
             },
             rpm_limit=args.rpm_limit,
             tpm_limit=args.tpm_limit,
@@ -549,12 +560,18 @@ def build_eval_configs(
 
         # Per-config preprocess_fn closes over THIS config's retriever +
         # reranker_cfg, so the controller's hash-based context dedup cannot
-        # silently drop the retriever. See rag_helpers.make_preprocess_fn.
-        preprocess_fn = make_preprocess_fn(
-            retriever=retriever,
-            reranker_cfg=reranker_cfg,
-            document_template=render_doc,
-        )
+        # silently drop the retriever. For the report's headline BM25+reranker
+        # config, use the same retrieval/context/source path as main.py so the
+        # RapidFire run and the deterministic submission entrypoint are directly
+        # comparable.
+        if spec.retriever_kind == "bm25" and spec.use_reranker:
+            preprocess_fn = make_main_bm25_reranker_preprocess_fn(args.docs_dir)
+        else:
+            preprocess_fn = make_preprocess_fn(
+                retriever=retriever,
+                reranker_cfg=reranker_cfg,
+                document_template=render_doc,
+            )
 
         base_configs.append(
             {
@@ -676,7 +693,8 @@ def main() -> int:
             if spec.use_reranker
             else "off"
         )
-        print(f"  {spec.name}: retriever={spec.retriever_kind}, reranker={rerank_label}")
+        note = " (main.py parity preprocess)" if spec.retriever_kind == "bm25" and spec.use_reranker else ""
+        print(f"  {spec.name}: retriever={spec.retriever_kind}, reranker={rerank_label}{note}")
 
     experiment = create_experiment(
         name=args.experiment_name,
