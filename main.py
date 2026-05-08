@@ -42,12 +42,12 @@ DEFAULT_DOCS_DIR = Path(__file__).resolve().parent / "sourcedocs"
 # Sections shorter than MAX_SECTION_TOKENS stay as a single chunk so that the
 # whole topical unit travels together. Longer sections are paragraph-packed
 # into chunks of ~TARGET_CHUNK_TOKENS.
-TARGET_CHUNK_TOKENS = 300
-MAX_SECTION_TOKENS = 700
+TARGET_CHUNK_TOKENS = 150
+MAX_SECTION_TOKENS = 1000
 TRITON_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
 DEFAULT_MODEL = "api-gpt-oss-120b"
-FIRST_STAGE_TOP_K = 30
-TOP_K_RETRIEVAL = 5
+FIRST_STAGE_TOP_K = 15
+TOP_K_RETRIEVAL = 8
 TOP_K_SOURCES = 1
 RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 # PDF section 2: per-query LLM input budget is 2000 tokens INCLUDING system
