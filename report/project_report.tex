@@ -12,8 +12,8 @@
 \emergencystretch=3em
 \newcommand{\code}[1]{\texttt{#1}}
 
-\title{CSE/DSC 234 Project 1 Report: RAG over RapidFire AI Documentation}
-\author{Project 1 Team}
+\title{CSE/DSC 234 Project 1 Report\\\large Implementing RAG with RapidFire Config Experiments}
+\author{Team 126: Tinji Zhao and Hongwei Ruan}
 \date{May 2026}
 
 \begin{document}
@@ -29,16 +29,16 @@ The final submission entrypoint is \code{main.py}. It is deterministic with resp
 
 \textbf{Tokenization and chunk sizing.} The code uses two tokenization notions for two different purposes. For chunk-size accounting and context-budget enforcement, it uses \code{tiktoken}'s \code{cl100k\_base} encoding when available, falling back to a conservative word-count estimate otherwise. For BM25 retrieval, it uses a lightweight lexical tokenizer: lowercasing and extracting \code{[a-z0-9\_]+} tokens with a regular expression. This simple tokenizer is robust for documentation terms such as function names, argument names, and configuration identifiers.
 
-\textbf{RST section chunking.} Each \code{.rst} file is scanned for reStructuredText headings, detected as a non-indented title line followed by an underline made from standard RST underline characters. A section runs from one heading to the line before the next heading, and every chunk stores exact \code{file}, \code{start\_line}, and \code{end\_line} metadata. Sections with at most \code{MAX\_SECTION\_TOKENS = 700} tokens are kept as one chunk, preserving a complete topical unit. If a section exceeds 700 tokens, the code splits it by blank-line-separated paragraphs and greedily packs paragraphs toward \code{TARGET\_CHUNK\_TOKENS = 300}. Thus chunks are not fixed-size: a 120-token section stays 120 tokens, a 650-token section stays intact, and only long sections are decomposed into roughly 300-token paragraph chunks.
+\textbf{RST section chunking.} Each \code{.rst} file is scanned for reStructuredText headings, detected as a non-indented title line followed by an underline made from standard RST underline characters. A section runs from one heading to the line before the next heading, and every chunk stores exact \code{file}, \code{start\_line}, and \code{end\_line} metadata. Sections with at most \code{MAX\_SECTION\_TOKENS = 1000} tokens are kept as one chunk, preserving a complete topical unit. If a section exceeds 1000 tokens, the code splits it by blank-line-separated paragraphs and greedily packs paragraphs toward \code{TARGET\_CHUNK\_TOKENS = 150}. Thus chunks are not fixed-size: a 120-token section stays 120 tokens, a 650-token section stays intact, and only long sections are decomposed into roughly 150-token paragraph chunks.
 
 \textbf{Query expansion and retrieval.} Before BM25 scoring, the user query is expanded with a small deterministic rule set for domain-specific aliases. For example, queries mentioning IC operations are expanded with terms such as \code{stop}, \code{resume}, \code{clone-modify}, and \code{delete}; queries mentioning RAG are expanded with \code{retrieval augmented generation}, \code{retriever}, \code{vector store}, and \code{reranking}; and API-specific terms such as \code{RFLangChainRagSpec} or \code{RFOpenAIAPIModelConfig} add their related documentation vocabulary. Each chunk's retrieval text includes filename, heading, and body text, so BM25 can match both content and documentation structure. BM25 returns the top \code{FIRST\_STAGE\_TOP\_K = 30} candidates.
 
-\textbf{Reranking, context assembly, and source emission.} The 30 BM25 candidates are reranked by a MiniLM cross-encoder using the raw natural-language query paired with each candidate chunk. The generator receives the top \code{TOP\_K\_RETRIEVAL = 5} reranked chunks as \code{retrieved\_context}, subject to the project's 2,000-token per-query context budget. The submitted \code{sources} field is intentionally narrower: \code{TOP\_K\_SOURCES = 1}, so only the highest-confidence source span from the kept reranked chunks is reported. The LLM therefore reads five chunks for answer completeness, while the retrieval metric sees one high-confidence citation. Source selection is made by the retriever/reranker order, not by the LLM.
+\textbf{Reranking, context assembly, and source emission.} The top \code{FIRST\_STAGE\_TOP\_K = 15} BM25 candidates are reranked by a MiniLM cross-encoder using the raw natural-language query paired with each candidate chunk. The generator receives the top \code{TOP\_K\_RETRIEVAL = 8} reranked chunks as \code{retrieved\_context}, subject to the project's 2,000-token per-query context budget. The submitted \code{sources} field is intentionally narrower: \code{TOP\_K\_SOURCES = 1}, so only the highest-confidence source span from the kept reranked chunks is reported. The LLM therefore reads eight chunks for answer completeness, while the retrieval metric sees one high-confidence citation. Source selection is made by the retriever/reranker order, not by the LLM.
 
-Generation uses the TritonAI OpenAI-compatible gateway with \code{api-gpt-oss-120b} by default. The prompt instructs the model to answer only from retrieved context, enumerate list-style answers when supported, and say when context is insufficient. The final validation output for this setting is \code{logs/validation\_output\_bm25\_ce\_ctx5\_src1.json}.
+Generation uses the TritonAI OpenAI-compatible gateway with \code{api-gpt-oss-120b} by default. The prompt instructs the model to answer only from retrieved context, enumerate list-style answers when supported, and say when context is insufficient. The selected grid cell is \code{tct150\_topk8\_src1\_fstk15\_mst1000\_ovr0}; after selecting it from the grid we re-evaluated its generated answers with Claude Sonnet 4.6 for the final generation score.
 
 \section{Experimentation Methodology}
-We used RapidFire AI's \code{run\_evals} workflow to compare at least eight meaningfully distinct RAG configurations. The main grid varied retrieval family and reranking while holding chunking, validation data, generator model, judge model, and metrics fixed. The eight configurations were generated with an \code{RFGridSearch}-style config group over four retriever families and reranker on/off:
+We used a two-stage experiment design with RapidFire AI's \code{run\_evals}. Stage 1 was a broad architecture search: compare at least eight meaningfully distinct RAG configurations to decide which retrieval family should anchor the final system. This was necessary because tuning chunk sizes before choosing the retrieval family would confound two decisions at once. The Stage 1 grid varied retrieval family and reranking while holding chunking, validation data, generator model, judge model, and metrics fixed. The eight configurations were generated with an \code{RFGridSearch}-style config group over four retriever families and reranker on/off:
 
 \begin{center}
 \begin{tabular}{clll}
@@ -60,30 +60,32 @@ Run & Retriever family & Embedding model & Reranker \\
 We encountered a RapidFire 0.15.2 limitation: \code{RFLangChainRagSpec.get\_hash()} did not distinguish custom LangChain retriever objects, so different retriever specs printed the same hash. To avoid context-cache collisions, each config executed retrieval inside its own \code{preprocess\_fn}; for the BM25 + reranker parity config, the preprocess function calls the same retrieval and source-selection path used by \code{main.py}. RapidFire was still used for multi-config orchestration, sharded evaluation, logging, and side-by-side metric comparison. After the main RapidFire sweep, we ran focused ablations in \code{main.py} to decouple generator context size from the number of submitted source spans.
 
 
-We are also running a second BM25 + reranker ablation sweep over context and chunking knobs. This follow-up keeps the best retriever family fixed and varies the number of chunks given to the LLM, the number of source spans submitted for retrieval scoring, and the chunk-size thresholds. Table~\ref{tab:ongoing-method} lists the planned settings; rows marked TBD are intentionally left open until the remaining runs finish.
+
+Stage 2 was a focused BM25 + reranker tuning experiment from recent commits \code{a1b86bd} and \code{2a8413f}. Commit \code{a1b86bd} adds \code{run\_grid\_search.py} and \code{grid\_helpers.py}; commit \code{2a8413f} adds the resulting logs. Once Stage 1 showed that BM25 + reranker was the strongest architecture, Stage 2 fixed that architecture and varied six numeric/context knobs in a 64-cell full factorial grid. This second stage was important because the best architecture still depends heavily on how many chunks the LLM sees, how many sources are submitted, and how aggressively the RST sections are split. Table~\ref{tab:grid-method} gives the axes.
 
 \begin{table}[h]
 \centering
 \small
-\begin{tabular}{lrrrrl}
+\begin{tabular}{ll}
 \toprule
-Experiment & \code{TOP\_K\_RETRIEVAL} & \code{TOP\_K\_SOURCES} & \code{MAX\_SECTION\_TOKENS} & \code{TARGET\_CHUNK\_TOKENS} & Status \\
+Grid knob & Values tested \\
 \midrule
-Baseline BM25+reranker & 8 & 5 & 700 & 300 & completed \\
-Citation precision ablation & 1 & 1 & 700 & 300 & completed \\
-Context/source decoupling & 5 & 1 & 700 & 300 & completed \\
-Smaller section threshold & 5 & 1 & 500 & 250 & TBD \\
-Larger section threshold & 5 & 1 & 900 & 300 & TBD \\
-Smaller paragraph target & 5 & 1 & 700 & 200 & TBD \\
-Larger paragraph target & 5 & 1 & 700 & 450 & TBD \\
+\code{TARGET\_CHUNK\_TOKENS} & 150, 500 \\
+\code{TOP\_K\_RETRIEVAL} & 3, 8 \\
+\code{TOP\_K\_SOURCES} & 1, 2 \\
+\code{FIRST\_STAGE\_TOP\_K} & 15, 50 \\
+\code{MAX\_SECTION\_TOKENS} & 400, 1000 \\
+\code{CHUNK\_OVERLAP\_TOKENS} & 0, 80 \\
 \bottomrule
 \end{tabular}
-\caption{Ongoing BM25 + reranker ablation plan over context, source, and chunk-size knobs.}
-\label{tab:ongoing-method}
+\caption{Completed 64-cell BM25 + reranker grid-search axes from \code{run\_grid\_search.py}.}
+\label{tab:grid-method}
 \end{table}
 
+The grid also adds an overlap knob: when overlap is nonzero, each chunk can prepend a token-trimmed tail from the previous chunk within the same RST section. This tests whether local context carryover improves evidence recall. The result files are the May 8 grid-search JSONs under \code{logs/}. The grid used \code{api-gpt-oss-120b} for both generation and judging, so its generation scores are useful for within-grid comparisons but are not directly identical to the Claude-judge ablation scores.
+
 \section{Results and Analysis}
-Table~\ref{tab:rapidfire} summarizes the 8-config RapidFire sweep stored in \code{logs/rapidfire\_bm25\_rerank\_parity\_results.json}. Run 2, BM25 + reranker, achieved the best retrieval score and the best released generation score among the grid configs. Dense and hybrid retrievers had competitive recall, but precision was much lower, which reduced F1 and the final retrieval score. Reranking helped every retriever family, but the biggest absolute gain came from BM25 because the cross-encoder could remove many sparse-retrieval false positives.
+Table~\ref{tab:rapidfire} summarizes Stage 1, the 8-config RapidFire architecture sweep. Run 2, BM25 + reranker, achieved the best retrieval score and the best released generation score among the architecture configs. Dense and hybrid retrievers had competitive recall, but precision was much lower, which reduced F1 and the final retrieval score. Reranking helped every retriever family, but the biggest absolute gain came from BM25 because the cross-encoder could remove many sparse-retrieval false positives. This justified Stage 2: rather than keep testing retrieval families, we fixed BM25 + reranker and tuned its context/source/chunking knobs.
 
 \begin{table}[h]
 \centering
@@ -106,50 +108,31 @@ Run & Config & P@5 & R@5 & Retrieval & Gen. score \\
 \label{tab:rapidfire}
 \end{table}
 
-The strongest follow-up result came from separating context size from source count. Retrieval scoring uses the \code{sources} field, not the full \code{retrieved\_context}. The metric also computes precision with denominator \code{min(5, number\_returned)}, so returning fewer high-confidence spans can improve precision if the top span is usually correct. However, giving the LLM only one chunk hurt answer completeness. The best tradeoff was to give the LLM five reranked chunks while submitting one source span.
+Stage 2 is the 64-cell grid search over BM25 + reranker numeric knobs. For each grid cell we considered the average of retrieval score and generation score, then selected the highest-average candidate: \code{tct150\_topk8\_src1\_fstk15\_mst1000\_ovr0}. This cell uses 150-token target chunks, 8 context chunks for the LLM, 1 submitted source span, 15 first-stage BM25 candidates, a 1000-token section threshold, and no chunk overlap. Because running Claude Sonnet 4.6 judging for all 64 cells would be too expensive, we used the cheaper grid judge to select the candidate and then re-evaluated only the selected candidate with Claude Sonnet 4.6. That re-evaluation produced a released generation score of \textbf{0.91}.
+
+Table~\ref{tab:grid-results} summarizes the most important rows from the completed 64-cell grid search. The highest retrieval-score cells used one submitted source, no chunk overlap, and a smaller BM25 candidate pool of 15. This confirms the earlier source-count ablation: precision from a single high-confidence source is more valuable than returning many citations. The top retrieval cells used either 3 or 8 context chunks, but both kept \code{TOP\_K\_SOURCES = 1}. The selected cell, run 83, had the highest average of retrieval and grid-generation score while also matching the desired citation policy of one high-confidence source.
 
 \begin{table}[h]
 \centering
-\small
-\begin{tabular}{lrrrrr}
+\scriptsize
+\begin{tabular}{rrrrrrrrr}
 \toprule
-Setting & Retrieval & P@5 & R@5 & Completeness & Gen. score \\
+Run & TCT & Context & Sources & FSTK & MaxSec & Overlap & Retrieval & Grid gen. \\
 \midrule
-Old: context 8, sources 5 & 0.730 & 0.644 & 0.861 & 0.813 & 0.893 \\
-Top-1 both: context 1, sources 1 & 0.788 & 0.822 & 0.761 & 0.658 & 0.827 \\
-Final: context 5, sources 1 & 0.788 & 0.822 & 0.761 & 0.827 & 0.913 \\
+67 & 150 & 3 & 1 & 15 & 1000 & 0 & 0.876 & 0.804 \\
+83 & 150 & 8 & 1 & 15 & 1000 & 0 & 0.876 & 0.839 \\
+113 & 500 & 8 & 1 & 15 & 400 & 0 & 0.832 & 0.867 \\
+127 & 500 & 8 & 2 & 50 & 1000 & 0 & 0.786 & 0.864 \\
+128 & 500 & 8 & 2 & 50 & 1000 & 80 & 0.755 & 0.850 \\
 \bottomrule
 \end{tabular}
-\caption{Ablation of generator context size versus submitted source count. The final setting preserves generation completeness while improving citation precision.}
-\label{tab:ablation}
+\caption{Selected 64-cell grid-search results. TCT is \code{TARGET\_CHUNK\_TOKENS}; FSTK is \code{FIRST\_STAGE\_TOP\_K}; MaxSec is \code{MAX\_SECTION\_TOKENS}. Grid generation scores in this table use \code{api-gpt-oss-120b} as judge; the selected run 83 was then re-judged with Claude Sonnet 4.6 and scored 0.91.}
+\label{tab:grid-results}
 \end{table}
 
-The final setting, \code{TOP\_K\_RETRIEVAL = 5} and \code{TOP\_K\_SOURCES = 1}, achieved \textbf{0.7875} retrieval score and \textbf{0.9126} released generation score. Compared with the earlier BM25 + reranker setting, retrieval improved from 0.7300 to 0.7875 and generation improved from 0.8933 to 0.9126. The main lesson is that retrieval family mattered less than citation precision and reranking quality. BM25 already had strong recall on the small documentation corpus; the cross-encoder and careful source reporting produced the biggest gains.
-
-
-Table~\ref{tab:ongoing-results} records the same ongoing ablation in result-table form. The unfinished rows will be filled after running the remaining chunk-threshold experiments. The purpose is to check whether the current chunk-size policy is already near optimal or whether smaller/larger section boundaries improve either retrieval precision or answer completeness.
-
-\begin{table}[h]
-\centering
-\small
-\begin{tabular}{lrrrrrr}
-\toprule
-Setting & Context & Sources & Max section & Target chunk & Retrieval & Gen. score \\
-\midrule
-Baseline & 8 & 5 & 700 & 300 & 0.730 & 0.893 \\
-Top-1 both & 1 & 1 & 700 & 300 & 0.788 & 0.827 \\
-Current best & 5 & 1 & 700 & 300 & 0.788 & 0.913 \\
-Smaller section threshold & 5 & 1 & 500 & 250 & TBD & TBD \\
-Larger section threshold & 5 & 1 & 900 & 300 & TBD & TBD \\
-Smaller paragraph target & 5 & 1 & 700 & 200 & TBD & TBD \\
-Larger paragraph target & 5 & 1 & 700 & 450 & TBD & TBD \\
-\bottomrule
-\end{tabular}
-\caption{Ongoing BM25 + reranker chunking ablation results. TBD entries are intentionally unfinished.}
-\label{tab:ongoing-results}
-\end{table}
+The grid suggests three additional lessons. First, source count remains the most sensitive retrieval knob: \code{TOP\_K\_SOURCES = 1} dominates the top retrieval rows. Second, overlap was not clearly beneficial in the best cells; the selected cell and the top retrieval rows use \code{CHUNK\_OVERLAP\_TOKENS = 0}. Third, a smaller first-stage pool of 15 was enough for the best cells, which suggests BM25 already ranks the relevant chunks early on this compact documentation corpus. We therefore use run 83 as the final reported configuration: it has retrieval score 0.876 under the released retrieval metric and, after targeted Claude Sonnet 4.6 re-evaluation, generation score 0.91.
 
 \section{AI Tools Statement}
-We used AI coding assistants, including Codex/ChatGPT-style tooling, to help inspect the repository, implement RAG and RapidFire experiment scripts, debug RapidFire hash/caching behavior, run evaluation commands, and draft report text. Human team members directed the experiments, selected the final configuration, reviewed generated code and metrics, and are responsible for the final submitted repository, outputs, and report.
+We used AI assistants as learning and implementation support throughout the project. They helped us understand the project requirements, draft and refine golden Q\&A pairs, read RapidFire source code, learn the design patterns behind RAG pipelines, and clarify the function of each RAG component: chunking, tokenization, retrieval, reranking, prompting, context assembly, source emission, and LLM-as-judge evaluation. AI assistance also helped with writing and debugging code, especially the RapidFire experiment scripts and evaluation workflow. The main design decisions remained human decisions: we chose the final \code{main.py} pipeline, designed the two-stage experiment strategy, decided to use BM25 + reranker after Stage 1, selected the Stage 2 grid axes, and tuned the final prompt and source/context policy based on the measured tradeoff between retrieval precision and generation completeness.
 
 \end{document}
