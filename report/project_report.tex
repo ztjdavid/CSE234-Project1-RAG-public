@@ -1,0 +1,155 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{mathptmx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\emergencystretch=3em
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{CSE/DSC 234 Project 1 Report: RAG over RapidFire AI Documentation}
+\author{Project 1 Team}
+\date{May 2026}
+
+\begin{document}
+\maketitle
+
+\section{Data Creation Methodology}
+We built a single-turn question answering benchmark over the RapidFire AI OSS documentation corpus. The corpus contains 31 \code{.rst} source files. Our team-authored golden set, \code{golden-qa-pairs.json}, contains 22 examples with explicit source evidence; its cited evidence covers 14 distinct source files. We used the released 45-question validation set for model selection and ablation analysis, while keeping the final pipeline deterministic for hidden-test execution.
+
+The question design targets the same kinds of documentation questions a user would ask when learning or debugging RapidFire AI: factual lookup, conceptual explanation, procedural setup, comparative questions, feature enumeration, and multi-file synthesis. The released validation distribution contains 11 factual lookup assignments, 13 conceptual explanations, 6 procedural questions, 6 comparative questions, 14 feature-enumeration questions, and 4 multi-file synthesis questions; some questions intentionally belong to multiple categories. We curated evidence as filename plus inclusive line spans, then checked that line ranges were valid and that answers were grounded in the cited snippets. During iteration, we used both retrieval metrics and the released LLM judge metrics to identify whether errors came from missing evidence, noisy extra citations, or incomplete generation.
+
+\section{Final Pipeline Architecture}
+The final submission entrypoint is \code{main.py}. It is deterministic with respect to the input file and uses the selected configuration knobs directly rather than requiring graders to replay RapidFire experiments. The pipeline has four stages: RST chunk construction, BM25 candidate retrieval, cross-encoder reranking, and answer generation with source emission.
+
+\textbf{Tokenization and chunk sizing.} The code uses two tokenization notions for two different purposes. For chunk-size accounting and context-budget enforcement, it uses \code{tiktoken}'s \code{cl100k\_base} encoding when available, falling back to a conservative word-count estimate otherwise. For BM25 retrieval, it uses a lightweight lexical tokenizer: lowercasing and extracting \code{[a-z0-9\_]+} tokens with a regular expression. This simple tokenizer is robust for documentation terms such as function names, argument names, and configuration identifiers.
+
+\textbf{RST section chunking.} Each \code{.rst} file is scanned for reStructuredText headings, detected as a non-indented title line followed by an underline made from standard RST underline characters. A section runs from one heading to the line before the next heading, and every chunk stores exact \code{file}, \code{start\_line}, and \code{end\_line} metadata. Sections with at most \code{MAX\_SECTION\_TOKENS = 700} tokens are kept as one chunk, preserving a complete topical unit. If a section exceeds 700 tokens, the code splits it by blank-line-separated paragraphs and greedily packs paragraphs toward \code{TARGET\_CHUNK\_TOKENS = 300}. Thus chunks are not fixed-size: a 120-token section stays 120 tokens, a 650-token section stays intact, and only long sections are decomposed into roughly 300-token paragraph chunks.
+
+\textbf{Query expansion and retrieval.} Before BM25 scoring, the user query is expanded with a small deterministic rule set for domain-specific aliases. For example, queries mentioning IC operations are expanded with terms such as \code{stop}, \code{resume}, \code{clone-modify}, and \code{delete}; queries mentioning RAG are expanded with \code{retrieval augmented generation}, \code{retriever}, \code{vector store}, and \code{reranking}; and API-specific terms such as \code{RFLangChainRagSpec} or \code{RFOpenAIAPIModelConfig} add their related documentation vocabulary. Each chunk's retrieval text includes filename, heading, and body text, so BM25 can match both content and documentation structure. BM25 returns the top \code{FIRST\_STAGE\_TOP\_K = 30} candidates.
+
+\textbf{Reranking, context assembly, and source emission.} The 30 BM25 candidates are reranked by a MiniLM cross-encoder using the raw natural-language query paired with each candidate chunk. The generator receives the top \code{TOP\_K\_RETRIEVAL = 5} reranked chunks as \code{retrieved\_context}, subject to the project's 2,000-token per-query context budget. The submitted \code{sources} field is intentionally narrower: \code{TOP\_K\_SOURCES = 1}, so only the highest-confidence source span from the kept reranked chunks is reported. The LLM therefore reads five chunks for answer completeness, while the retrieval metric sees one high-confidence citation. Source selection is made by the retriever/reranker order, not by the LLM.
+
+Generation uses the TritonAI OpenAI-compatible gateway with \code{api-gpt-oss-120b} by default. The prompt instructs the model to answer only from retrieved context, enumerate list-style answers when supported, and say when context is insufficient. The final validation output for this setting is \code{logs/validation\_output\_bm25\_ce\_ctx5\_src1.json}.
+
+\section{Experimentation Methodology}
+We used RapidFire AI's \code{run\_evals} workflow to compare at least eight meaningfully distinct RAG configurations. The main grid varied retrieval family and reranking while holding chunking, validation data, generator model, judge model, and metrics fixed. The eight configurations were generated with an \code{RFGridSearch}-style config group over four retriever families and reranker on/off:
+
+\begin{center}
+\begin{tabular}{clll}
+\toprule
+Run & Retriever family & Embedding model & Reranker \\
+\midrule
+1 & BM25 sparse & none & off \\
+2 & BM25 sparse & none & on \\
+3 & Dense & MiniLM & off \\
+4 & Dense & MiniLM & on \\
+5 & Dense & BGE small & off \\
+6 & Dense & BGE small & on \\
+7 & Hybrid BM25 + dense & MiniLM & off \\
+8 & Hybrid BM25 + dense & MiniLM & on \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+We encountered a RapidFire 0.15.2 limitation: \code{RFLangChainRagSpec.get\_hash()} did not distinguish custom LangChain retriever objects, so different retriever specs printed the same hash. To avoid context-cache collisions, each config executed retrieval inside its own \code{preprocess\_fn}; for the BM25 + reranker parity config, the preprocess function calls the same retrieval and source-selection path used by \code{main.py}. RapidFire was still used for multi-config orchestration, sharded evaluation, logging, and side-by-side metric comparison. After the main RapidFire sweep, we ran focused ablations in \code{main.py} to decouple generator context size from the number of submitted source spans.
+
+
+We are also running a second BM25 + reranker ablation sweep over context and chunking knobs. This follow-up keeps the best retriever family fixed and varies the number of chunks given to the LLM, the number of source spans submitted for retrieval scoring, and the chunk-size thresholds. Table~\ref{tab:ongoing-method} lists the planned settings; rows marked TBD are intentionally left open until the remaining runs finish.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrrrl}
+\toprule
+Experiment & \code{TOP\_K\_RETRIEVAL} & \code{TOP\_K\_SOURCES} & \code{MAX\_SECTION\_TOKENS} & \code{TARGET\_CHUNK\_TOKENS} & Status \\
+\midrule
+Baseline BM25+reranker & 8 & 5 & 700 & 300 & completed \\
+Citation precision ablation & 1 & 1 & 700 & 300 & completed \\
+Context/source decoupling & 5 & 1 & 700 & 300 & completed \\
+Smaller section threshold & 5 & 1 & 500 & 250 & TBD \\
+Larger section threshold & 5 & 1 & 900 & 300 & TBD \\
+Smaller paragraph target & 5 & 1 & 700 & 200 & TBD \\
+Larger paragraph target & 5 & 1 & 700 & 450 & TBD \\
+\bottomrule
+\end{tabular}
+\caption{Ongoing BM25 + reranker ablation plan over context, source, and chunk-size knobs.}
+\label{tab:ongoing-method}
+\end{table}
+
+\section{Results and Analysis}
+Table~\ref{tab:rapidfire} summarizes the 8-config RapidFire sweep stored in \code{logs/rapidfire\_bm25\_rerank\_parity\_results.json}. Run 2, BM25 + reranker, achieved the best retrieval score and the best released generation score among the grid configs. Dense and hybrid retrievers had competitive recall, but precision was much lower, which reduced F1 and the final retrieval score. Reranking helped every retriever family, but the biggest absolute gain came from BM25 because the cross-encoder could remove many sparse-retrieval false positives.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{clrrrr}
+\toprule
+Run & Config & P@5 & R@5 & Retrieval & Gen. score \\
+\midrule
+1 & BM25 & 0.204 & 0.756 & 0.424 & 0.779 \\
+2 & BM25 + reranker & 0.644 & 0.861 & 0.730 & 0.896 \\
+3 & Dense MiniLM & 0.267 & 0.844 & 0.501 & 0.846 \\
+4 & Dense MiniLM + reranker & 0.298 & 0.878 & 0.534 & 0.867 \\
+5 & Dense BGE & 0.284 & 0.867 & 0.521 & 0.873 \\
+6 & Dense BGE + reranker & 0.302 & 0.900 & 0.545 & 0.880 \\
+7 & Hybrid & 0.253 & 0.906 & 0.514 & 0.864 \\
+8 & Hybrid + reranker & 0.284 & 0.894 & 0.532 & 0.874 \\
+\bottomrule
+\end{tabular}
+\caption{RapidFire 8-config results on the released validation set. Generation score is the released 3-metric judge score.}
+\label{tab:rapidfire}
+\end{table}
+
+The strongest follow-up result came from separating context size from source count. Retrieval scoring uses the \code{sources} field, not the full \code{retrieved\_context}. The metric also computes precision with denominator \code{min(5, number\_returned)}, so returning fewer high-confidence spans can improve precision if the top span is usually correct. However, giving the LLM only one chunk hurt answer completeness. The best tradeoff was to give the LLM five reranked chunks while submitting one source span.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Setting & Retrieval & P@5 & R@5 & Completeness & Gen. score \\
+\midrule
+Old: context 8, sources 5 & 0.730 & 0.644 & 0.861 & 0.813 & 0.893 \\
+Top-1 both: context 1, sources 1 & 0.788 & 0.822 & 0.761 & 0.658 & 0.827 \\
+Final: context 5, sources 1 & 0.788 & 0.822 & 0.761 & 0.827 & 0.913 \\
+\bottomrule
+\end{tabular}
+\caption{Ablation of generator context size versus submitted source count. The final setting preserves generation completeness while improving citation precision.}
+\label{tab:ablation}
+\end{table}
+
+The final setting, \code{TOP\_K\_RETRIEVAL = 5} and \code{TOP\_K\_SOURCES = 1}, achieved \textbf{0.7875} retrieval score and \textbf{0.9126} released generation score. Compared with the earlier BM25 + reranker setting, retrieval improved from 0.7300 to 0.7875 and generation improved from 0.8933 to 0.9126. The main lesson is that retrieval family mattered less than citation precision and reranking quality. BM25 already had strong recall on the small documentation corpus; the cross-encoder and careful source reporting produced the biggest gains.
+
+
+Table~\ref{tab:ongoing-results} records the same ongoing ablation in result-table form. The unfinished rows will be filled after running the remaining chunk-threshold experiments. The purpose is to check whether the current chunk-size policy is already near optimal or whether smaller/larger section boundaries improve either retrieval precision or answer completeness.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Setting & Context & Sources & Max section & Target chunk & Retrieval & Gen. score \\
+\midrule
+Baseline & 8 & 5 & 700 & 300 & 0.730 & 0.893 \\
+Top-1 both & 1 & 1 & 700 & 300 & 0.788 & 0.827 \\
+Current best & 5 & 1 & 700 & 300 & 0.788 & 0.913 \\
+Smaller section threshold & 5 & 1 & 500 & 250 & TBD & TBD \\
+Larger section threshold & 5 & 1 & 900 & 300 & TBD & TBD \\
+Smaller paragraph target & 5 & 1 & 700 & 200 & TBD & TBD \\
+Larger paragraph target & 5 & 1 & 700 & 450 & TBD & TBD \\
+\bottomrule
+\end{tabular}
+\caption{Ongoing BM25 + reranker chunking ablation results. TBD entries are intentionally unfinished.}
+\label{tab:ongoing-results}
+\end{table}
+
+\section{AI Tools Statement}
+We used AI coding assistants, including Codex/ChatGPT-style tooling, to help inspect the repository, implement RAG and RapidFire experiment scripts, debug RapidFire hash/caching behavior, run evaluation commands, and draft report text. Human team members directed the experiments, selected the final configuration, reviewed generated code and metrics, and are responsible for the final submitted repository, outputs, and report.
+
+\end{document}
