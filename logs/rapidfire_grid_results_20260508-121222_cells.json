@@ -1,0 +1,737 @@
+{
+  "experiment_name": "p1-grid-64",
+  "axes": {
+    "TARGET_CHUNK_TOKENS": [
+      150,
+      500
+    ],
+    "TOP_K_RETRIEVAL": [
+      3,
+      8
+    ],
+    "TOP_K_SOURCES": [
+      1,
+      2
+    ],
+    "FIRST_STAGE_TOP_K": [
+      15,
+      50
+    ],
+    "MAX_SECTION_TOKENS": [
+      400,
+      1000
+    ],
+    "CHUNK_OVERLAP_TOKENS": [
+      0,
+      80
+    ]
+  },
+  "generator_model": "api-gpt-oss-120b",
+  "judge_model": "api-gpt-oss-120b",
+  "cells": [
+    {
+      "name": "tct150_topk3_src1_fstk15_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk3_src1_fstk15_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk3_src1_fstk15_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk3_src1_fstk15_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk3_src1_fstk50_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk3_src1_fstk50_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk3_src1_fstk50_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk3_src1_fstk50_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk3_src2_fstk15_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk3_src2_fstk15_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk3_src2_fstk15_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk3_src2_fstk15_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk3_src2_fstk50_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk3_src2_fstk50_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk3_src2_fstk50_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk3_src2_fstk50_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk8_src1_fstk15_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk8_src1_fstk15_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk8_src1_fstk15_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk8_src1_fstk15_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk8_src1_fstk50_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk8_src1_fstk50_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk8_src1_fstk50_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk8_src1_fstk50_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk8_src2_fstk15_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk8_src2_fstk15_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk8_src2_fstk15_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk8_src2_fstk15_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk8_src2_fstk50_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk8_src2_fstk50_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct150_topk8_src2_fstk50_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct150_topk8_src2_fstk50_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 150,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk3_src1_fstk15_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk3_src1_fstk15_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk3_src1_fstk15_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk3_src1_fstk15_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk3_src1_fstk50_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk3_src1_fstk50_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk3_src1_fstk50_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk3_src1_fstk50_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk3_src2_fstk15_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk3_src2_fstk15_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk3_src2_fstk15_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk3_src2_fstk15_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk3_src2_fstk50_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk3_src2_fstk50_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk3_src2_fstk50_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk3_src2_fstk50_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 3,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk8_src1_fstk15_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk8_src1_fstk15_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk8_src1_fstk15_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk8_src1_fstk15_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk8_src1_fstk50_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk8_src1_fstk50_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk8_src1_fstk50_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk8_src1_fstk50_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 1,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk8_src2_fstk15_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk8_src2_fstk15_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk8_src2_fstk15_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk8_src2_fstk15_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 15,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk8_src2_fstk50_mst400_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk8_src2_fstk50_mst400_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 400,
+        "chunk_overlap_tokens": 80
+      }
+    },
+    {
+      "name": "tct500_topk8_src2_fstk50_mst1000_ovr0",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 0
+      }
+    },
+    {
+      "name": "tct500_topk8_src2_fstk50_mst1000_ovr80",
+      "knobs": {
+        "target_chunk_tokens": 500,
+        "top_k_retrieval": 8,
+        "top_k_sources": 2,
+        "first_stage_top_k": 50,
+        "max_section_tokens": 1000,
+        "chunk_overlap_tokens": 80
+      }
+    }
+  ]
+}
