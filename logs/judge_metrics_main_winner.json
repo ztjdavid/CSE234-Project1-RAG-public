@@ -13,9 +13,9 @@
   "summary": {
     "Correctness (pass rate)": 0.9111111111111111,
     "Faithfulness (pass rate)": 0.9777777777777777,
-    "Completeness (raw, 0-5)": 3.911111111111111,
-    "Completeness (normalized)": 0.7822222222222222,
-    "Partial Generation Score": 0.8903703703703704,
+    "Completeness (raw, 0-5)": 4.022222222222222,
+    "Completeness (normalized)": 0.8044444444444444,
+    "Partial Generation Score": 0.8977777777777778,
     "Partial Generation Score note": "Mean of 3 normalized released metrics. The leaderboard Generation Score averages all 5 normalized metrics (the 3 released + 2 hidden binary)."
   },
   "per_question": [
@@ -142,14 +142,14 @@
       "question_id": 18,
       "correctness": 1,
       "faithfulness": 1,
-      "completeness": 4,
+      "completeness": 3,
       "status": "ok"
     },
     {
       "question_id": 19,
       "correctness": 0,
       "faithfulness": 1,
-      "completeness": 0,
+      "completeness": 5,
       "status": "ok"
     },
     {
@@ -303,7 +303,7 @@
       "question_id": 41,
       "correctness": 1,
       "faithfulness": 1,
-      "completeness": 3,
+      "completeness": 4,
       "status": "ok"
     },
     {
